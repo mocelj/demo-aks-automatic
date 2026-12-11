@@ -1,0 +1,36 @@
+# Private source documents and local material
+/Download_*
+/private/
+*.local
+*.local.*
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+/secrets/
+kubeconfig
+kubeconfig.*
+
+# Build output and dependencies
+**/node_modules/
+**/dist/
+**/target/
+**/build/
+**/.gradle/
+**/charts/*.tgz
+
+# Local deployment output and evidence
+/artifacts/
+/evidence/
+*.log
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp

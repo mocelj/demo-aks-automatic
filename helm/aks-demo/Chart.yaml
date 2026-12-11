@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aks-demo
+description: Scaffold only; no application resources are implemented.
+type: application
+version: 0.1.0
+appVersion: "0.0.0"
