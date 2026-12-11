@@ -102,6 +102,33 @@ Run:
 - *"Notice how three safeguards cooperate: **`topologySpreadConstraints`** prevented both replicas from sitting on the same VM, **`PodDisruptionBudget (minAvailable: 1)`** forbids evicting both pods at once, and **AKS NAP** automatically stood up clean replacement capacity so strict cross-node anti-affinity stayed intact."*
 - ** Precision guardrail (Crucial):** *"Let's be 100% transparent: **`kubectl drain` is a voluntary, planned disruption** — it is **not** an unplanned VM crash or an **AKS Node Auto-Repair** test. Real unplanned node auto-repair (when a VM goes unhealthy) is a separate AKS platform loop (reboot -> reimage -> redeploy) that runs asynchronously over ~10–60 minutes, while Kubernetes reschedules pods onto healthy capacity in the meantime."*
 
+### Optional Clip Right After Step 3 — Scenario E Video: Unplanned Worker Node Loss (`docs/assets/node-auto-repair-demo.mp4`)
+- **What to Do:** Play **`docs/assets/node-auto-repair-demo.mp4`** (`37s` 1080p recording captured on this live cluster).
+- **What the Audience Sees:** One worker node is removed abruptly without a prior `kubectl drain` -> the surviving replica in the other Availability Zone serves **100% of external HTTPS checks (`21/21` HTTP 200)** -> AKS Node Auto-Provisioning automatically stands up a replacement `Standard_D4als_v6` worker VM and restores `2/2` cross-AZ spread in **`117.4s`**.
+- **Messages to Land:**
+  - *"First, AKS Automatic's `nrg-lockdown` Deny Assignment prevents even Subscription Owners from accidentally running `az vm stop` on managed worker VMs."*
+  - *"Second, when an unplanned node failure occurs, multi-AZ replicas keep users online immediately while NAP replaces lost capacity in ~2 minutes (and for underlying OS/host hangs >5 minutes, `aks-auto-repair` runs `reboot -> reimage -> redeploy` asynchronously in the background)."*
+
+---
+
+## Step 3b (Optional Live, ~90s) — Scenario G: Database Self-Healing (`ZoneRedundant` Forced Failover)
+
+### What to Do
+Run:
+```bash
+./scenarios/db-failover.sh --yes
+```
+
+### What the Audience Sees
+- Commits `RAIL-006` right before triggering **`az postgres flexible-server restart --failover Forced`** (simulating a sudden crash of the primary PostgreSQL VM).
+- Azure automatically promotes the synchronous hot-standby in another Sweden Central Availability Zone (`Zone A -> Zone B`) and flips the Private DNS record.
+- During the ~30–60s switchover, `/api/health` honestly reports `Database: DOWN (DEGRADED)` — **yet `kubectl get pods` shows `RESTARTS = 0`** because `livenessProbe` is decoupled from database health!
+- As soon as the standby promotes, Spring Boot's HikariCP pool reconnects automatically and verifies `RAIL-006` with **`RPO = 0`**.
+
+### Messages to Land
+- *"AKS heals stateless compute; **managed database HA heals stateful data**."*
+- *"Notice `RESTARTS = 0` on both Java pods: because we never tie Kubernetes **liveness** to database connectivity, a 45-second database failover never triggers a cascading pod-restart storm — HikariCP simply reconnects once the standby promotes."*
+
 ---
 
 ## Step 4 — Scenario D: Demand-Driven NAP Scale-Out & Consolidation (Minutes 14–18)

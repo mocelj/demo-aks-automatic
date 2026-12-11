@@ -21,7 +21,7 @@ param administratorLoginPassword string
 param databaseName string = 'raildemo'
 
 @description('PostgreSQL SKU name.')
-param skuName string = 'Standard_B2ms'
+param skuName string = 'Standard_D2s_v3'
 
 @description('PostgreSQL SKU tier.')
 @allowed([
@@ -29,7 +29,15 @@ param skuName string = 'Standard_B2ms'
   'GeneralPurpose'
   'MemoryOptimized'
 ])
-param skuTier string = 'Burstable'
+param skuTier string = 'GeneralPurpose'
+
+@description('High availability mode (ZoneRedundant requires GeneralPurpose or MemoryOptimized tier).')
+@allowed([
+  'Disabled'
+  'SameZone'
+  'ZoneRedundant'
+])
+param haMode string = 'ZoneRedundant'
 
 @description('Storage size in GiB.')
 param storageSizeGB int = 32
@@ -80,7 +88,7 @@ resource pgServer 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
       geoRedundantBackup: 'Disabled'
     }
     highAvailability: {
-      mode: 'Disabled'
+      mode: haMode
     }
     network: {
       delegatedSubnetResourceId: postgresSubnetId

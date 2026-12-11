@@ -80,7 +80,7 @@
   <text x="54" y="597" font-size="11.5" fill="#334155">• scenarios/container-failure.sh</text>
   <text x="54" y="616" font-size="11.5" fill="#334155">• scenarios/pod-failure.sh</text>
   <text x="54" y="635" font-size="11.5" fill="#334155">• scenarios/node-drain.sh</text>
-  <text x="54" y="654" font-size="11.5" fill="#334155">• scenarios/nap-scale-out.sh</text>
+  <text x="54" y="654" font-size="11.5" fill="#334155">• scenarios/nap-scale-out.sh / db-failover</text>
 
   <!-- Footnote in Left Column -->
   <rect x="40" y="690" width="206" height="164" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.2"/>
@@ -219,10 +219,10 @@
   <text x="1150" y="344" font-size="13" font-weight="700" fill="#14532D">postgresSubnet (Delegated)</text>
   <text x="1150" y="361" font-size="11" font-family="Menlo, monospace" fill="#166534">172.19.2.0/24</text>
   <text x="1096" y="392" font-size="12.5" font-weight="700" fill="#0F172A">Azure Database for PostgreSQL</text>
-  <text x="1096" y="411" font-size="11.5" fill="#334155">• Flexible Server v16 (Standard_B2ms)</text>
-  <text x="1096" y="430" font-size="11.5" fill="#334155">• 32 GiB storage • Private VNet only</text>
-  <text x="1096" y="449" font-size="11.5" fill="#334155">• TLS 1.2+ enforced (sslmode=require)</text>
-  <text x="1096" y="468" font-size="11.5" fill="#334155">• Flyway schema + idempotent seed</text>
+  <text x="1096" y="411" font-size="11.5" fill="#334155">• Flexible Server v16 (Standard_D2s_v3)</text>
+  <text x="1096" y="430" font-size="11.5" fill="#334155">• Zone-Redundant HA (Sync Standby, RPO=0)</text>
+  <text x="1096" y="449" font-size="11.5" fill="#334155">• Private VNet + TLS 1.2+ (sslmode=require)</text>
+  <text x="1096" y="468" font-size="11.5" fill="#334155">• Forced failover -&gt; 0 pod restarts</text>
   <rect x="1096" y="484" width="264" height="54" rx="6" fill="#DCFCE7" stroke="#86EFAC"/>
   <text x="1108" y="503" font-size="11" font-weight="700" fill="#14532D">Persisted Relational State</text>
   <text x="1108" y="521" font-size="10.5" fill="#166534">requirements, attachment metadata, events</text>

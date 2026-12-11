@@ -81,6 +81,7 @@ docker compose -f application/docker-compose.yml down -v
 ./scenarios/persistence-check.sh   # Scenario F (P1): DB + Azure Files SHA-256 survival
 ./scenarios/node-drain.sh          # Scenario C (P1): Controlled worker-node drain (voluntary)
 ./scenarios/nap-scale-out.sh       # Scenario D (P1): Demand-driven NAP worker VM scale-out
+./scenarios/db-failover.sh         # Scenario G (P1): Zone-redundant PostgreSQL forced failover (RPO=0)
 ./scripts/reset-demo.sh            # Restore cluster to clean 2/2 baseline
 ```
 
