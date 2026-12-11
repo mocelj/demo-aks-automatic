@@ -70,6 +70,11 @@ resource aks 'Microsoft.ContainerService/managedClusters@2026-06-02-preview' = {
       systemNodeSubnetID: systemNodeSubnetId
       nodeSubnetID: userNodeSubnetId
     }
+    ingressProfile: {
+      webAppRouting: {
+        enabled: true
+      }
+    }
     addonProfiles: !empty(logAnalyticsWorkspaceId) ? {
       omsagent: {
         enabled: true

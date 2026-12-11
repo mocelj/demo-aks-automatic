@@ -14,8 +14,8 @@ A customer-neutral reference implementation and live demonstration of **Azure Ku
 ```mermaid
 flowchart LR
   Desktop["Operator Desktop\nBrowser + scripts/probe.py + kubectl"]
-  LB["AKS LoadBalancer / Port-Forward\n(Desktop IP Restricted)"]
-  FE["rail-frontend (2 Replicas)\nNon-root Nginx 1.27"]
+  LB["AKS LoadBalancer (443 HTTPS + 80->443)\nLet's Encrypt TLS + Desktop IP Restricted"]
+  FE["rail-frontend (2 Replicas)\nNon-root Nginx 1.27 TLS Gateway"]
   BE["rail-requirements (2 Replicas)\nJava 21 / Spring Boot 3 / PDB=1"]
   BATCH["rail-batch-processor (On-Demand)\nTriggers NAP Scale-Out"]
   PG["Azure Database for PostgreSQL\nPrivate Delegated Subnet + Private DNS"]

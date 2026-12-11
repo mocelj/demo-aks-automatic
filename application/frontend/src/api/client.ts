@@ -5,6 +5,7 @@ import type {
   InstanceInfo,
   Requirement,
 } from '../types/api';
+import { computeSha256Hex } from './sha256';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
 
@@ -83,11 +84,7 @@ export async function verifyAttachmentSha256(attachmentId: string): Promise<{
     throw new Error(`Attachment download failed with HTTP ${res.status}`);
   }
   const buffer = await res.arrayBuffer();
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
-  const bytes = new Uint8Array(digest);
-  const computedSha256 = Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const computedSha256 = await computeSha256Hex(buffer);
   return {
     computedSha256,
     headerSha256: res.headers.get('X-Checksum-SHA256'),

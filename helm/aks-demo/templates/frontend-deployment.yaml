@@ -46,6 +46,11 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.frontend.tls.enabled }}
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -80,6 +85,15 @@ spec:
               mountPath: /var/run
             - name: nginx-confd
               mountPath: /etc/nginx/conf.d
+            {{- if .Values.frontend.tls.enabled }}
+            - name: nginx-tls-template
+              mountPath: /etc/nginx/templates/default.conf.template
+              subPath: default.conf.template
+              readOnly: true
+            - name: tls-cert
+              mountPath: /etc/nginx/tls
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -89,3 +103,11 @@ spec:
           emptyDir: {}
         - name: nginx-confd
           emptyDir: {}
+        {{- if .Values.frontend.tls.enabled }}
+        - name: nginx-tls-template
+          configMap:
+            name: {{ .Values.frontend.name }}-nginx-tls
+        - name: tls-cert
+          secret:
+            secretName: {{ .Values.frontend.tls.secretName }}
+        {{- end }}

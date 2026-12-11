@@ -8,20 +8,26 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 [[ -f "${REPO_ROOT}/.env.local" ]] && source "${REPO_ROOT}/.env.local"
 
 NAMESPACE="${K8S_NAMESPACE:-rail-demo}"
-APP_VERSION="${APP_VERSION:-1.0.0}"
+BACKEND_VERSION="${BACKEND_VERSION:-${APP_VERSION:-1.0.0}}"
+FRONTEND_VERSION="${FRONTEND_VERSION:-1.0.1}"
 ACR_LOGIN_SERVER="${ACR_LOGIN_SERVER:-}"
 RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-rg-aks-auto-demo}"
+LOCATION="${AZURE_LOCATION:-swedencentral}"
 SUBSCRIPTION="${AZURE_SUBSCRIPTION:-}"
 MODE="auto"
 EXPOSE_MODE="loadbalancer"
+ENABLE_TLS="true"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --namespace) NAMESPACE="$2"; shift 2 ;;
-    --version) APP_VERSION="$2"; shift 2 ;;
+    --version) BACKEND_VERSION="$2"; FRONTEND_VERSION="$2"; shift 2 ;;
+    --backend-version) BACKEND_VERSION="$2"; shift 2 ;;
+    --frontend-version) FRONTEND_VERSION="$2"; shift 2 ;;
     --registry) ACR_LOGIN_SERVER="$2"; shift 2 ;;
     --mode) MODE="$2"; shift 2 ;; # p0 | full | auto
     --expose) EXPOSE_MODE="$2"; shift 2 ;; # loadbalancer | clusterip
+    --no-tls) ENABLE_TLS="false"; shift ;;
     --subscription) SUBSCRIPTION="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
@@ -48,18 +54,29 @@ HELM_ARGS=(
   upgrade --install aks-demo "${REPO_ROOT}/helm/aks-demo"
   --namespace "$NAMESPACE"
   --set "imageRegistry=${ACR_LOGIN_SERVER}"
-  --set "backend.image.tag=${APP_VERSION}"
-  --set "frontend.image.tag=${APP_VERSION}"
+  --set "backend.image.tag=${BACKEND_VERSION}"
+  --set "frontend.image.tag=${FRONTEND_VERSION}"
 )
+
+UNIQUE_SUFFIX="${ACR_NAME#railaksdemoacr}"
+if [[ -z "$UNIQUE_SUFFIX" || "$UNIQUE_SUFFIX" == "${ACR_NAME:-}" ]]; then
+  UNIQUE_SUFFIX="demo"
+fi
+DNS_LABEL="railaksdemo-${UNIQUE_SUFFIX}"
+PUBLIC_FQDN="${DNS_LABEL}.${LOCATION}.cloudapp.azure.com"
 
 if [[ "$EXPOSE_MODE" == "loadbalancer" ]]; then
   CLIENT_IP="$(curl -fsS --max-time 5 https://api.ipify.org || echo "")"
-  HELM_ARGS+=(--set "frontend.service.type=LoadBalancer")
+  HELM_ARGS+=(
+    --set "frontend.service.type=LoadBalancer"
+    --set "frontend.service.dnsLabel=${DNS_LABEL}"
+  )
   if [[ -n "$CLIENT_IP" ]]; then
     echo "  Restricting LoadBalancer inbound access to operator desktop IP: ${CLIENT_IP}/32"
     HELM_ARGS+=(--set "frontend.service.loadBalancerSourceRanges[0]=${CLIENT_IP}/32")
   fi
 else
+  ENABLE_TLS="false"
   HELM_ARGS+=(--set "frontend.service.type=ClusterIP")
 fi
 
@@ -106,6 +123,29 @@ else
   )
 fi
 
+if [[ "$ENABLE_TLS" == "true" && "$EXPOSE_MODE" == "loadbalancer" ]]; then
+  # Ensure LoadBalancer Service exists with DNS label before running ACME HTTP-01 challenge
+  if ! kubectl get svc rail-frontend -n "$NAMESPACE" >/dev/null 2>&1; then
+    echo "=== [deploy-app] Bootstrapping LoadBalancer DNS label ${PUBLIC_FQDN} before TLS issuance ==="
+    helm "${HELM_ARGS[@]}" --set "frontend.tls.enabled=false" --wait --timeout 10m
+  else
+    kubectl annotate svc rail-frontend -n "$NAMESPACE" "service.beta.kubernetes.io/azure-dns-label-name=${DNS_LABEL}" --overwrite >/dev/null
+  fi
+
+  echo "=== [deploy-app] Provisioning/verifying Let's Encrypt TLS certificate for ${PUBLIC_FQDN} ==="
+  python3 "${SCRIPT_DIR}/provision-tls.py" \
+    --host "$PUBLIC_FQDN" \
+    --namespace "$NAMESPACE" \
+    --secret-name "rail-tls-secret" \
+    --lb-service "rail-frontend" \
+    --solver-image "${ACR_LOGIN_SERVER}/rail-frontend:${FRONTEND_VERSION}" \
+    --secrets-dir "${REPO_ROOT}/secrets/tls"
+
+  HELM_ARGS+=(--set "frontend.tls.enabled=true")
+else
+  HELM_ARGS+=(--set "frontend.tls.enabled=false")
+fi
+
 echo "=== [deploy-app] Running Helm upgrade/install (waiting for probes & NAP node provisioning) ==="
 REL_STATUS="$(helm status aks-demo -n "$NAMESPACE" -o json 2>/dev/null | jq -r '.info.status // empty' || true)"
 if [[ "$REL_STATUS" == "pending-install" ]]; then
@@ -122,17 +162,18 @@ kubectl get pods,svc,pdb,pvc -n "$NAMESPACE" -o wide
 
 LB_IP="$(kubectl get svc rail-frontend -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")"
 if [[ -n "$LB_IP" ]]; then
-  echo "  Desktop URL (IP-restricted LoadBalancer): http://${LB_IP}"
-  if ! grep -q '^APP_BASE_URL=' "${REPO_ROOT}/.env.local" 2>/dev/null; then
-    echo "APP_BASE_URL=\"http://${LB_IP}\"" >> "${REPO_ROOT}/.env.local"
+  if [[ "$ENABLE_TLS" == "true" ]]; then
+    EFFECTIVE_URL="https://${PUBLIC_FQDN}"
   else
-    python3 -c "
+    EFFECTIVE_URL="http://${LB_IP}"
+  fi
+  echo "  Desktop URL (IP-restricted LoadBalancer): ${EFFECTIVE_URL}"
+  python3 -c "
 p = '${REPO_ROOT}/.env.local'
-lines = [l for l in open(p) if not l.startswith('APP_BASE_URL=')]
-lines.append('APP_BASE_URL=\"http://${LB_IP}\"\n')
+lines = [l for l in open(p) if not l.startswith('APP_BASE_URL=')] if __import__('os').path.exists(p) else []
+lines.append('APP_BASE_URL=\"${EFFECTIVE_URL}\"\n')
 open(p, 'w').writelines(lines)
 "
-  fi
 else
   echo "  ClusterIP mode active — access locally with: kubectl port-forward -n ${NAMESPACE} svc/rail-frontend 8080:80"
 fi

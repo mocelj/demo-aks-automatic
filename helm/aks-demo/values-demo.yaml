@@ -6,6 +6,9 @@ backend:
 
 frontend:
   replicaCount: 2
+  tls:
+    enabled: true
+    secretName: rail-tls-secret
   service:
     type: LoadBalancer
 

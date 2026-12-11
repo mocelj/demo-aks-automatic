@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { sha256HexFallback } from './api/sha256';
 
 describe('Rail Requirements Manager UI', () => {
   beforeEach(() => {
@@ -68,5 +69,16 @@ describe('Rail Requirements Manager UI', () => {
     await waitFor(() => {
       expect(screen.getAllByText('rail-requirements-abc12').length).toBeGreaterThan(0);
     });
+  });
+
+  it('computes exact NIST SHA-256 digest via fallback when crypto.subtle is unavailable', () => {
+    const abc = new TextEncoder().encode('abc').buffer;
+    expect(sha256HexFallback(abc)).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    );
+    const empty = new Uint8Array(0).buffer;
+    expect(sha256HexFallback(empty)).toBe(
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    );
   });
 });

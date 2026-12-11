@@ -20,7 +20,7 @@
 4. **Network Isolation:**
    - **PostgreSQL Flexible Server** runs inside a VNet-delegated private subnet (`172.19.2.0/24`) with TLS enforced (`sslmode=require`) and Private DNS — no public database endpoint.
    - **Azure Storage Account** disables public network access (`publicNetworkAccess: 'Disabled'`, `minimumTlsVersion: 'TLS1_2'`, `allowBlobPublicAccess: false`) and is reachable only through a VNet Private Endpoint (`172.19.3.0/24`).
-   - **Desktop Application Access:** When `LoadBalancer` exposure is enabled, `loadBalancerSourceRanges` restricts inbound traffic to the operator's `/32` public IPv4 address.
+   - **Desktop Application Access (HTTPS/TLS):** `scripts/deploy-app.sh` attaches an Azure Public IP DNS label (`<prefix>.<region>.cloudapp.azure.com`), obtains a publicly trusted **Let's Encrypt TLSv1.2/TLSv1.3 certificate** via `scripts/provision-tls.py` (stored only in Kubernetes Secret `rail-tls-secret` and gitignored `secrets/tls/`), enforces `HTTP 301 -> HTTPS` + HSTS, and locks `loadBalancerSourceRanges` to the operator's `/32` public IPv4 address.
    - **No Public Fault-Injection Endpoint:** Process termination in Scenario A uses authenticated `kubectl exec` by a cluster admin — no HTTP kill/debug route exists in the web application.
 
 5. **Upload Input Validation & Publication Hygiene:**
