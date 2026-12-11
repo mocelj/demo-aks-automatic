@@ -11,21 +11,11 @@ A customer-neutral reference implementation and live demonstration of **Azure Ku
 5. **Stateful Persistence Across Pod Replacement (P1):** Requirements metadata in **Azure Database for PostgreSQL Flexible Server** (private VNet access) and uploaded specification files on **Azure Files CSI (`ReadWriteMany` NFS v4.1 with TLS encryption-in-transit over Private Endpoint, shared keys disabled)** survive pod replacement with verified `SHA-256` integrity.
 6. **Independent End-to-End Availability Measurement:** An external desktop probe (`scripts/probe.py`) samples HTTP responses every `1.0s` from outside the cluster and exports structured JSON/CSV timelines without conflating sampled HTTP success with a zero-downtime guarantee.
 
-```mermaid
-flowchart LR
-  Desktop["Operator Desktop\nBrowser + scripts/probe.py + kubectl"]
-  LB["AKS LoadBalancer (443 HTTPS + 80->443)\nLet's Encrypt TLS + Desktop IP Restricted"]
-  FE["rail-frontend (2 Replicas)\nNon-root Nginx 1.27 TLS Gateway"]
-  BE["rail-requirements (2 Replicas)\nJava 21 / Spring Boot 3 / PDB=1"]
-  BATCH["rail-batch-processor (On-Demand)\nTriggers NAP Scale-Out"]
-  PG["Azure Database for PostgreSQL\nPrivate Delegated Subnet + Private DNS"]
-  AF["Azure Files RWX Share (NFS v4.1 EiT)\nfile.csi.azure.com + Private Endpoint"]
+## Architecture
 
-  Desktop -->|HTTP| LB --> FE --> BE
-  BE -->|TLS JDBC| PG
-  BE -->|NFS v4.1 TLS CSI| AF
-  BATCH -.->|Pending CPU/RAM| NAP["AKS Automatic NAP\n(Karpenter NodeClaims)"]
-```
+![AKS Automatic Resilience & Stateful Persistence Architecture](docs/assets/architecture.svg)
+
+> **Presenter Guide:** See **[docs/DEMO-WALKTHROUGH.md](docs/DEMO-WALKTHROUGH.md)** for the step-by-step live walkthrough, screen layout, talking points, and key messages to land at each stage.
 
 ## Repository Layout
 
