@@ -1,0 +1,68 @@
+{{- if .Values.batchProcessor.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.batchProcessor.name }}
+  labels:
+    app.kubernetes.io/name: {{ .Values.batchProcessor.name }}
+    app.kubernetes.io/component: batch
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.batchProcessor.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.batchProcessor.name }}
+      app.kubernetes.io/component: batch
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.batchProcessor.name }}
+        app.kubernetes.io/name: {{ .Values.batchProcessor.name }}
+        app.kubernetes.io/component: batch
+        {{- include "aks-demo.commonLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .Values.batchProcessor.name }}
+      containers:
+        - name: batch-worker
+          image: {{ include "aks-demo.backendImage" . | quote }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - "trap 'exit 0' TERM INT; echo 'Rail signalling batch verifier active'; while true; do sleep 5; done"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "true"
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "true"
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.batchProcessor.resources | nindent 12 }}
+{{- end }}

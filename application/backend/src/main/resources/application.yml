@@ -1,0 +1,77 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: rail-requirements
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/raildemo}
+    username: ${DB_USERNAME:raildemo}
+    password: ${DB_PASSWORD:localdevpassword}
+    hikari:
+      connection-timeout: 5000
+      validation-timeout: 3000
+      maximum-pool-size: 8
+      minimum-idle: 1
+      initialization-fail-timeout: -1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    db:
+      enabled: false
+    diskspace:
+      enabled: false
+
+app:
+  version: ${APP_VERSION:1.0.0}
+  pod-name: ${POD_NAME:local-pod}
+  node-name: ${NODE_NAME:local-node}
+  storage-mode: ${STORAGE_MODE:postgres}
+  attachments-dir: ${ATTACHMENTS_DIR:/tmp/rail-attachments}
+  max-attachment-bytes: ${MAX_ATTACHMENT_BYTES:10485760}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: inmemory
+  datasource:
+    url: jdbc:h2:mem:raildemo;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+app:
+  storage-mode: inmemory

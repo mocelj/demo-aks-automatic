@@ -1,1 +1,16 @@
-# Scaffold only. No container build is implemented.
+FROM node:22.12-alpine AS build
+WORKDIR /workspace
+COPY package.json package-lock.json* ./
+RUN npm install --no-audit --no-fund
+COPY tsconfig.json vite.config.ts index.html ./
+COPY src ./src
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+ENV BACKEND_UPSTREAM=http://rail-requirements:8080
+COPY --chown=101:101 nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build --chown=101:101 /workspace/dist /usr/share/nginx/html
+
+USER 101:101
+EXPOSE 8080
+

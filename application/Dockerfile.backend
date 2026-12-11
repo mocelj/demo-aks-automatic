@@ -1,1 +1,21 @@
-# Scaffold only. No container build is implemented.
+FROM maven:3.9.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY pom.xml ./
+RUN mvn -B -q dependency:go-offline
+COPY src ./src
+RUN mvn -B -DskipTests package
+
+FROM eclipse-temurin:21-jre-noble
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /bin/sh appuser \
+    && mkdir -p /app/attachments /tmp \
+    && chown -R 10001:10001 /app /tmp
+
+WORKDIR /app
+COPY --from=build --chown=10001:10001 /workspace/target/rail-requirements-backend-1.0.0.jar /app/app.jar
+
+USER 10001:10001
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Djava.io.tmpdir=/tmp", "-jar", "/app/app.jar"]
+

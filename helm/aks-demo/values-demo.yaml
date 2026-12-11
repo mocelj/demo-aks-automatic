@@ -1,2 +1,21 @@
-# Scaffold only. Demo overrides are not implemented.
-{}
+# Demo profile for full Phase 3+ AKS Automatic deployment (PostgreSQL + Azure Files RWX + cross-node spread)
+backend:
+  replicaCount: 2
+  topologySpread:
+    whenUnsatisfiable: DoNotSchedule
+
+frontend:
+  replicaCount: 2
+  service:
+    type: LoadBalancer
+
+database:
+  enabled: true
+  existingSecret: rail-db-secret
+
+persistence:
+  enabled: true
+  size: 10Gi
+  createStorageClass: true
+  storageClassName: rail-azurefile-csi
+

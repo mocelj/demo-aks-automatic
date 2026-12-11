@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_DB: raildemo
+      POSTGRES_USER: raildemo
+      POSTGRES_PASSWORD: ${LOCAL_PG_PASSWORD:-localdevonly}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raildemo -d raildemo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile.backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/raildemo
+      DB_USERNAME: raildemo
+      DB_PASSWORD: ${LOCAL_PG_PASSWORD:-localdevonly}
+      POD_NAME: compose-backend-1
+      NODE_NAME: local-docker-host
+      APP_VERSION: 1.0.0
+      STORAGE_MODE: postgres
+      ATTACHMENTS_DIR: /app/attachments
+    volumes:
+      - attachments:/app/attachments
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../Dockerfile.frontend
+    environment:
+      BACKEND_UPSTREAM: http://backend:8080
+    ports:
+      - "3000:8080"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  attachments:

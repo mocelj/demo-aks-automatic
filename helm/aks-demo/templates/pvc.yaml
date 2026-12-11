@@ -1,0 +1,52 @@
+{{- if .Values.persistence.enabled }}
+{{- if .Values.persistence.staticShare.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Values.backend.name }}-attachments-pv
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.persistence.size }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ .Values.persistence.storageClassName }}
+  mountOptions:
+    - dir_mode=0770
+    - file_mode=0770
+    - uid=10001
+    - gid=10001
+    - mfsymlinks
+    - cache=strict
+    - nosharesock
+    - actimeo=30
+  csi:
+    driver: file.csi.azure.com
+    volumeHandle: {{ printf "%s#%s#%s" .Values.persistence.staticShare.resourceGroup .Values.persistence.staticShare.storageAccount .Values.persistence.staticShare.shareName | quote }}
+    volumeAttributes:
+      shareName: {{ .Values.persistence.staticShare.shareName | quote }}
+    nodeStageSecretRef:
+      name: {{ .Values.persistence.staticShare.secretName }}
+      namespace: {{ .Release.Namespace }}
+---
+{{- end }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.backend.name }}-attachments
+  labels:
+    app.kubernetes.io/name: {{ .Values.backend.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: {{ .Values.persistence.storageClassName }}
+  {{- if .Values.persistence.staticShare.enabled }}
+  volumeName: {{ .Release.Namespace }}-{{ .Values.backend.name }}-attachments-pv
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}
