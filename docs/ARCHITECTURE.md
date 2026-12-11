@@ -2,7 +2,7 @@
 
 ## Overview
 
-The **Rail Requirements Manager** simulates an enterprise requirements-management application tier hosted on **Azure Kubernetes Service (AKS) Automatic**, backed by private **Azure Database for PostgreSQL Flexible Server** and **Azure Files (`ReadWriteMany` SMB via CSI)**.
+The **Rail Requirements Manager** simulates an enterprise requirements-management application tier hosted on **Azure Kubernetes Service (AKS) Automatic**, backed by private **Azure Database for PostgreSQL Flexible Server** and **Azure Files (`ReadWriteMany` NFS v4.1 with TLS encryption-in-transit via CSI)**.
 
 The architecture separates stateless compute (which Kubernetes and AKS Automatic heal and scale automatically) from stateful persistence services (whose high availability, backups, and RPO/RTO are governed independently).
 

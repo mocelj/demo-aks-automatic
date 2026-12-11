@@ -15,16 +15,15 @@ param privateEndpointSubnetId string
 @description('Azure Files share name.')
 param shareName string = 'rail-attachments'
 
-@description('Azure Files share quota in GiB.')
-param shareQuotaGiB int = 10
+@description('Azure Files share quota in GiB (minimum 100 GiB for Premium FileStorage NFS shares).')
+param shareQuotaGiB int = 100
 
 @description('Storage SKU.')
 @allowed([
-  'Standard_LRS'
-  'Standard_ZRS'
   'Premium_LRS'
+  'Premium_ZRS'
 ])
-param storageSku string = 'Standard_LRS'
+param storageSku string = 'Premium_LRS'
 
 @description('Tags applied to resources.')
 param tags object = {}
@@ -38,11 +37,10 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   sku: {
     name: storageSku
   }
-  kind: 'StorageV2'
+  kind: 'FileStorage'
   properties: {
-    accessTier: 'Hot'
     allowBlobPublicAccess: false
-    allowSharedKeyAccess: true
+    allowSharedKeyAccess: false
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
     publicNetworkAccess: 'Disabled'
@@ -63,7 +61,8 @@ resource attachmentsShare 'Microsoft.Storage/storageAccounts/fileServices/shares
   name: shareName
   properties: {
     shareQuota: shareQuotaGiB
-    enabledProtocols: 'SMB'
+    enabledProtocols: 'NFS'
+    rootSquash: 'NoRootSquash'
   }
 }
 
@@ -75,7 +74,7 @@ resource filePrivateDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' = {
 
 resource fileDnsVnetLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2020-06-01' = {
   parent: filePrivateDnsZone
-  name: '${storageAccountName}-file-link'
+  name: '${last(split(vnetId, '/'))}-file-link'
   location: 'global'
   properties: {
     registrationEnabled: false

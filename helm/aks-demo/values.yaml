@@ -51,16 +51,18 @@ database:
 
 persistence:
   enabled: false
-  size: 10Gi
-  createStorageClass: true
-  storageClassName: rail-azurefile-csi
-  storageAccountSku: Standard_LRS
+  size: 100Gi
+  protocol: nfs
+  encryptInTransit: true
+  createStorageClass: false
+  storageClassName: azurefile-csi-premium
+  storageAccountSku: Premium_LRS
   staticShare:
     enabled: false
     resourceGroup: ""
     storageAccount: ""
     shareName: rail-attachments
-    secretName: rail-storage-secret
+    secretName: ""
 
 batchProcessor:
   enabled: false

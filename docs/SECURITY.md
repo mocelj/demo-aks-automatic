@@ -4,7 +4,7 @@
 
 1. **Zero Hardcoded or Committed Secrets:**
    - Database administrator passwords are generated locally with cryptographic randomness into gitignored `secrets/db-admin-password.txt` (`chmod 600`) and injected into Kubernetes Secret `rail-db-secret` at deploy time.
-   - Storage account keys for static CSI staging are retrieved over ARM and stored solely in Kubernetes Secret `rail-storage-secret`.
+   - Storage Account Shared Key authentication is completely disabled (`allowSharedKeyAccess: false`); Azure Files mounts over **NFS v4.1 with TLS encryption-in-transit (`encryptInTransit: "true"`)** via a VNet Private Endpoint — zero storage account keys exist in Kubernetes Secrets or on disk.
    - `/api/health` and `/api/instance` expose operational status and latency without leaking JDBC URLs, usernames, connection strings, or account names.
 
 2. **Container & Pod Hardening (Restricted PSS Compatible):**

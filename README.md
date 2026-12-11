@@ -8,7 +8,7 @@ A customer-neutral reference implementation and live demonstration of **Azure Ku
 2. **Pod Deletion & Reconciliation (P0):** Deleting a Pod triggers standard Kubernetes `ReplicaSet` reconciliation to schedule a replacement Pod while active replicas maintain service.
 3. **Controlled Worker-Node Drain (P1):** Draining a demo worker node demonstrates planned voluntary maintenance governed by `PodDisruptionBudget` (`minAvailable: 1`) and cross-node `topologySpreadConstraints` — explicitly distinguished from unplanned node failure.
 4. **Demand-Driven Node Auto-Provisioning (P1):** Deploying CPU/memory-intensive `rail-batch-processor` replicas causes Pending pods to trigger AKS NAP (Karpenter) `NodeClaim` creation and automatic Azure VM SKU selection.
-5. **Stateful Persistence Across Pod Replacement (P1):** Requirements metadata in **Azure Database for PostgreSQL Flexible Server** (private VNet access) and uploaded specification files on **Azure Files CSI (`ReadWriteMany` SMB over Private Endpoint)** survive pod replacement with verified `SHA-256` integrity.
+5. **Stateful Persistence Across Pod Replacement (P1):** Requirements metadata in **Azure Database for PostgreSQL Flexible Server** (private VNet access) and uploaded specification files on **Azure Files CSI (`ReadWriteMany` NFS v4.1 with TLS encryption-in-transit over Private Endpoint, shared keys disabled)** survive pod replacement with verified `SHA-256` integrity.
 6. **Independent End-to-End Availability Measurement:** An external desktop probe (`scripts/probe.py`) samples HTTP responses every `1.0s` from outside the cluster and exports structured JSON/CSV timelines without conflating sampled HTTP success with a zero-downtime guarantee.
 
 ```mermaid
@@ -19,11 +19,11 @@ flowchart LR
   BE["rail-requirements (2 Replicas)\nJava 21 / Spring Boot 3 / PDB=1"]
   BATCH["rail-batch-processor (On-Demand)\nTriggers NAP Scale-Out"]
   PG["Azure Database for PostgreSQL\nPrivate Delegated Subnet + Private DNS"]
-  AF["Azure Files RWX Share (10 GiB)\nfile.csi.azure.com + Private Endpoint"]
+  AF["Azure Files RWX Share (NFS v4.1 EiT)\nfile.csi.azure.com + Private Endpoint"]
 
   Desktop -->|HTTP| LB --> FE --> BE
   BE -->|TLS JDBC| PG
-  BE -->|SMB 3.1.1 CSI| AF
+  BE -->|NFS v4.1 TLS CSI| AF
   BATCH -.->|Pending CPU/RAM| NAP["AKS Automatic NAP\n(Karpenter NodeClaims)"]
 ```
 

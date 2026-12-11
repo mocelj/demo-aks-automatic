@@ -15,7 +15,9 @@ database:
 
 persistence:
   enabled: true
-  size: 10Gi
-  createStorageClass: true
-  storageClassName: rail-azurefile-csi
+  size: 100Gi
+  protocol: nfs
+  encryptInTransit: true
+  createStorageClass: false
+  storageClassName: azurefile-csi-premium
 

@@ -28,9 +28,9 @@ AKS Automatic enforces **Deployment Safeguards** (`Enforce` mode) and **Baseline
 - **Cause:** `rail-requirements-pdb` requires `minAvailable: 1`. If the second replica is not yet `Ready` on another worker node, Kubernetes blocks eviction to protect availability.
 - **Fix:** Check `kubectl get pods -n rail-demo -o wide` and `kubectl get nodeclaims`. Wait until `2/2` replicas are `Ready` on distinct nodes before draining.
 
-## 5. Azure Files SMB Mount Permission Denied
-- **Symptom:** Backend container (`UID 10001`) fails writing to `/app/attachments`.
-- **Fix:** Ensure `mountOptions` on the `StorageClass` / `PersistentVolume` include `uid=10001`, `gid=10001`, `dir_mode=0770`, and `file_mode=0770` (configured automatically in `helm/aks-demo/templates/pvc.yaml`).
+## 5. Azure Files Mount Error (`mount error(13): Permission denied`) Under `allowSharedKeyAccess: false`
+- **Symptom:** SMB static or dynamic Azure Files mounts fail with `mount error(13): Permission denied` in subscriptions where Azure Policy enforces `allowSharedKeyAccess: false`.
+- **Fix:** Use **Azure Files NFS v4.1** (`Premium_LRS` `FileStorage`, `enabledProtocols: 'NFS'`, `encryptInTransit: "true"`, `mountPermissions: "0777"`) over a VNet Private Endpoint — configured by default in `infrastructure/storage.bicep` and `helm/aks-demo/templates/pvc.yaml` with zero Storage Account keys required.
 
 ## 6. Desktop Cannot Reach LoadBalancer IP
 - **Symptom:** `curl http://<EXTERNAL-IP>/api/health` times out after switching Wi-Fi/VPN.

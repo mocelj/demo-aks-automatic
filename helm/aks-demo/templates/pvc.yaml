@@ -14,6 +14,9 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: {{ .Values.persistence.storageClassName }}
   mountOptions:
+    {{- if eq (.Values.persistence.protocol | default "nfs") "nfs" }}
+    - nconnect=4
+    {{- else }}
     - dir_mode=0770
     - file_mode=0770
     - uid=10001
@@ -22,14 +25,24 @@ spec:
     - cache=strict
     - nosharesock
     - actimeo=30
+    {{- end }}
   csi:
     driver: file.csi.azure.com
     volumeHandle: {{ printf "%s#%s#%s" .Values.persistence.staticShare.resourceGroup .Values.persistence.staticShare.storageAccount .Values.persistence.staticShare.shareName | quote }}
     volumeAttributes:
+      resourceGroup: {{ .Values.persistence.staticShare.resourceGroup | quote }}
+      storageAccount: {{ .Values.persistence.staticShare.storageAccount | quote }}
       shareName: {{ .Values.persistence.staticShare.shareName | quote }}
+      protocol: {{ .Values.persistence.protocol | default "nfs" | quote }}
+      {{- if eq (.Values.persistence.protocol | default "nfs") "nfs" }}
+      encryptInTransit: {{ .Values.persistence.encryptInTransit | default true | quote }}
+      mountPermissions: "0777"
+      {{- end }}
+    {{- if .Values.persistence.staticShare.secretName }}
     nodeStageSecretRef:
       name: {{ .Values.persistence.staticShare.secretName }}
       namespace: {{ .Release.Namespace }}
+    {{- end }}
 ---
 {{- end }}
 apiVersion: v1

@@ -11,7 +11,7 @@ Estimates below reflect standard pay-as-you-go list pricing in **Sweden Central*
 | **NAP Application Worker Nodes** | ~2x `Standard_D2ads_v5` / `Standard_D2s_v5` baseline (for cross-node spread) | ~$0.20–$0.24 | ~$4.80–$5.80 | ~$146–$175 |
 | **NAP Scale-Out Burst (Scenario D)** | +1–2x `D4`/`D8` v5 nodes for ~10 minutes during demo | <$0.15/run | <$0.15/run | On-demand only |
 | **PostgreSQL Flexible Server** | `Standard_B2ms` Burstable (2 vCores, 32 GiB storage, private VNet) | ~$0.09 | ~$2.20 | ~$65 |
-| **Azure Storage + Azure Files** | `Standard_LRS` (`10 GiB` SMB share + 1 Private Endpoint) | ~$0.01 | ~$0.30 | ~$9 |
+| **Azure Storage + Azure Files** | `Premium_LRS` `FileStorage` (`100 GiB` NFS v4.1 EiT share + 1 Private Endpoint) | ~$0.03 | ~$0.75 | ~$23 |
 | **Azure Container Registry** | `Basic` SKU | ~$0.007 | ~$0.17 | ~$5 |
 | **Networking (LB / Public IP / DNS)** | Standard Load Balancer + 2 Private DNS Zones | ~$0.04 | ~$0.95 | ~$28 |
 | **Total (While Provisioned)** | | **~$0.55–$0.68/hr** | **~$13–$16/day** | **~$400–$500/mo** |

@@ -82,26 +82,17 @@ if [[ "$USE_DATA" == "true" ]]; then
     --from-literal="DB_PASSWORD=${DB_PASS}" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
-  ST_KEY="$(az storage account keys list \
-    --resource-group "$RESOURCE_GROUP" \
-    --account-name "$STORAGE_ACCOUNT_NAME" \
-    --query "[0].value" -o tsv 2>/dev/null)"
-
-  kubectl create secret generic rail-storage-secret \
-    --namespace "$NAMESPACE" \
-    --from-literal="azurestorageaccountname=${STORAGE_ACCOUNT_NAME}" \
-    --from-literal="azurestorageaccountkey=${ST_KEY}" \
-    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-
   HELM_ARGS+=(
     -f "${REPO_ROOT}/helm/aks-demo/values-demo.yaml"
+    --set "persistence.protocol=nfs"
+    --set "persistence.encryptInTransit=true"
     --set "persistence.createStorageClass=false"
-    --set "persistence.storageClassName="
+    --set "persistence.storageClassName=azurefile-csi-premium"
     --set "persistence.staticShare.enabled=true"
     --set "persistence.staticShare.resourceGroup=${RESOURCE_GROUP}"
     --set "persistence.staticShare.storageAccount=${STORAGE_ACCOUNT_NAME}"
     --set "persistence.staticShare.shareName=${STORAGE_SHARE_NAME:-rail-attachments}"
-    --set "persistence.staticShare.secretName=rail-storage-secret"
+    --set "persistence.staticShare.secretName="
   )
   if [[ -n "${CLIENT_IP:-}" && "$EXPOSE_MODE" == "loadbalancer" ]]; then
     HELM_ARGS+=(--set "frontend.service.loadBalancerSourceRanges[0]=${CLIENT_IP}/32")
@@ -116,6 +107,14 @@ else
 fi
 
 echo "=== [deploy-app] Running Helm upgrade/install (waiting for probes & NAP node provisioning) ==="
+REL_STATUS="$(helm status aks-demo -n "$NAMESPACE" -o json 2>/dev/null | jq -r '.info.status // empty' || true)"
+if [[ "$REL_STATUS" == "pending-install" ]]; then
+  echo "  Clearing stale pending-install Helm release metadata..."
+  helm uninstall aks-demo -n "$NAMESPACE" --wait
+elif [[ "$REL_STATUS" == "pending-upgrade" || "$REL_STATUS" == "pending-rollback" ]]; then
+  echo "  Rolling back interrupted ${REL_STATUS} Helm release..."
+  helm rollback aks-demo 0 -n "$NAMESPACE" --wait || helm uninstall aks-demo -n "$NAMESPACE" --wait
+fi
 helm "${HELM_ARGS[@]}" --wait --timeout 10m
 
 echo "=== [deploy-app] Current workload status in ${NAMESPACE} ==="
