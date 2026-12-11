@@ -21,6 +21,7 @@ Estimates below reflect standard pay-as-you-go list pricing in **Sweden Central*
 ## Ongoing Cost Controls
 
 1. **Short-Lived Demo Lifecycle:** Provision the day before or morning of the rehearsal/demo and tear down immediately afterward. A 4-hour rehearsal/demo session costs **under $4 USD**.
-2. **Automatic Batch Cleanup:** `scenarios/nap-scale-out.sh` and `scripts/reset-demo.sh` delete `rail-batch-processor` immediately after verifying scale-out so NAP consolidates burst worker nodes.
-3. **Complete Teardown:** Run `./scripts/cleanup.sh --resource-group rg-aks-auto-demo` to delete the entire resource group (`rg-aks-auto-demo`) and all associated compute, disks, LoadBalancers, PostgreSQL, Storage, and ACR resources. Verify deletion with `az group exists --name rg-aks-auto-demo`.
+2. **Pause User Worker Compute Between Rehearsals (`scripts/cluster-power.sh`):** Because Azure `az aks stop` is not supported on Node Auto-Provisioning (NAP) clusters, run `./scripts/cluster-power.sh --stop` between sessions to scale workloads to `0` so NAP automatically terminates all user worker VMs (`0` user worker compute cost), then run `./scripts/cluster-power.sh --start` (~90s) before presenting. (You can also run `az postgres flexible-server stop` to pause PostgreSQL compute for up to 7 days when idle.)
+3. **Automatic Batch Cleanup:** `scenarios/nap-scale-out.sh` and `scripts/reset-demo.sh` delete `rail-batch-processor` immediately after verifying scale-out so NAP consolidates burst worker nodes.
+4. **Complete Teardown:** Run `./scripts/cleanup.sh --resource-group rg-aks-auto-demo` to delete the entire resource group (`rg-aks-auto-demo`) and all associated compute, disks, LoadBalancers, PostgreSQL, Storage, and ACR resources. Verify deletion with `az group exists --name rg-aks-auto-demo`.
 

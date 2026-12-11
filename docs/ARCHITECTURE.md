@@ -35,6 +35,13 @@ AKS Automatic locks down the managed `MC_*` node resource group, which prevents 
 3. **`rail-batch-processor` (On-Demand Capacity Demand Profile):**
    - Optional Deployment (`3+` replicas requesting `2 vCPU` and `4 GiB` RAM each) applied during Scenario D to exceed free worker capacity and trigger NAP `NodeClaim` scale-out.
 
+## Multi-Zone Database Failover & Storage Continuity
+
+![Animated PostgreSQL Zone-Redundant Failover & Pod Reconnection](assets/db-zone-failover.svg)
+
+- **Why PostgreSQL fails over across zones (`scenarios/db-failover.sh` & `assets/db-zone-failover-demo.mp4`):** PostgreSQL `ZoneRedundant` HA runs an active Primary VM in one Availability Zone (`172.19.2.x`) and a synchronous hot-standby VM in a second Availability Zone (`172.19.2.y`). On primary failure, Azure promotes the standby (`RPO = 0`) and updates the Private DNS `A` record. Setting `networkaddress.cache.ttl=5` in the JVM allows HikariCP to pick up the new Private IP within seconds while the decoupled `livenessProbe` keeps container `RESTARTS = 0`.
+- **Why Azure Files (`Premium_ZRS`) needs no intra-region failover step:** Unlike a primary/standby database VM pair, Zone-Redundant Azure Files synchronously replicates writes across all 3 Availability Zones behind a **single zone-redundant Private Endpoint IP** — if one zone fails, surviving Azure Storage front-ends continue serving the existing NFS v4.1 mount transparently with zero DNS change or remount.
+
 ## Recovery & Scaling Mechanism Boundaries
 
 | Event / Scenario | Responsible Control Loop | Expected Behavior | What It Does *Not* Prove |

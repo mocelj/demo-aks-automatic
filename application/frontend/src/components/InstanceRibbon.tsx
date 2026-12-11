@@ -72,7 +72,9 @@ export function InstanceRibbon({ health, lastError, samples }: Props) {
           <div className="metric-label">Database ({health?.database.mode ?? '—'})</div>
           <div className="metric-value">
             {health
-              ? `${health.database.status} (${health.database.latencyMs ?? 0} ms)`
+              ? `${health.database.status} (${health.database.latencyMs ?? 0} ms)${
+                  health.database.serverEndpoint ? ` • ${health.database.serverEndpoint}` : ''
+                }`
               : '—'}
           </div>
         </div>

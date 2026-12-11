@@ -66,7 +66,9 @@ public final class ApiDtos {
             String mode,
             Long latencyMs,
             Boolean writable,
-            String detail
+            String detail,
+            String serverEndpoint,
+            String serverStartedAt
     ) {
     }
 

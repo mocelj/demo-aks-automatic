@@ -25,6 +25,10 @@ case "$MODE" in
     shift || true
     exec python3 "${SCRIPT_DIR}/probe.py" --url "$APP_URL" "$@"
     ;;
+  --cockpit)
+    shift || true
+    exec python3 "${SCRIPT_DIR}/ops-dashboard.py" --url "$APP_URL" --namespace "$NAMESPACE" "$@"
+    ;;
   --terminals)
     if [[ "$(uname -s)" == "Darwin" ]] && command -v osascript >/dev/null 2>&1; then
       osascript -e "tell application \"Terminal\" to do script \"cd '${REPO_ROOT}' && ./scripts/watch.sh --pods\""

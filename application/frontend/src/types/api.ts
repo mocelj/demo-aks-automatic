@@ -36,6 +36,8 @@ export interface ComponentHealth {
   latencyMs: number | null;
   writable: boolean | null;
   detail: string;
+  serverEndpoint?: string | null;
+  serverStartedAt?: string | null;
 }
 
 export interface HealthInfo {

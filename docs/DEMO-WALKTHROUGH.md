@@ -9,10 +9,12 @@ This guide is designed for the presenter delivering the live **AKS Automatic Res
 Arrange your screen so the audience can see both **user-visible behavior** and **platform reconciliation** simultaneously:
 
 - **Left 60% of screen — Safari:** Open your HTTPS demo URL (`APP_BASE_URL` from `.env.local`) showing the **Rail Requirements Manager** with a valid TLS padlock.
-- **Right 40% of screen — Three stacked Terminal panes** (launch all three on macOS with `./scripts/watch.sh --terminals`, plus one command terminal):
-  1. **Pods watch:** `./scripts/watch.sh --pods`
-  2. **Nodes & VM SKUs watch:** `./scripts/watch.sh --nodes`
-  3. **External Desktop HTTP Probe:** `./scripts/watch.sh --probe`
+- **Right 40% of screen — Live Browser Operator Cockpit (recommended) or 3 Terminals:**
+  - **Browser Cockpit (single window, matches the recorded videos):** Run `./scripts/watch.sh --cockpit` and open `http://127.0.0.1:8090` to show the live Multi-Zone Pod -> Private DNS -> PostgreSQL connection map alongside `Nodes`, `Pods`, `External Probe`, and `Cluster Events`.
+  - **Or classic 3 Terminal panes** (`./scripts/watch.sh --terminals`):
+    1. **Pods watch:** `./scripts/watch.sh --pods`
+    2. **Nodes & VM SKUs watch:** `./scripts/watch.sh --nodes`
+    3. **External Desktop HTTP Probe:** `./scripts/watch.sh --probe`
 
 Run a quick pre-flight 5 minutes before presenting:
 ```bash
@@ -111,19 +113,19 @@ Run:
 
 ---
 
-## Step 3b (Optional Live, ~90s) — Scenario G: Database Self-Healing (`ZoneRedundant` Forced Failover)
+## Step 3b (Optional Live ~90s or Pre-Recorded Video) — Scenario G: Database Self-Healing (`ZoneRedundant` Forced Failover)
+
+![Animated PostgreSQL Zone-Redundant Failover](assets/db-zone-failover.svg)
 
 ### What to Do
-Run:
-```bash
-./scenarios/db-failover.sh --yes
-```
+- **Live (~60–90s):** Run `./scenarios/db-failover.sh --yes` while watching `http://127.0.0.1:8090` (Live Operator Cockpit), **or**
+- **Pre-recorded (`25s` 1080p MP4):** Play **`docs/assets/db-zone-failover-demo.mp4`**.
 
 ### What the Audience Sees
-- Commits `RAIL-006` right before triggering **`az postgres flexible-server restart --failover Forced`** (simulating a sudden crash of the primary PostgreSQL VM).
-- Azure automatically promotes the synchronous hot-standby in another Sweden Central Availability Zone (`Zone A -> Zone B`) and flips the Private DNS record.
-- During the ~30–60s switchover, `/api/health` honestly reports `Database: DOWN (DEGRADED)` — **yet `kubectl get pods` shows `RESTARTS = 0`** because `livenessProbe` is decoupled from database health!
-- As soon as the standby promotes, Spring Boot's HikariCP pool reconnects automatically and verifies `RAIL-006` with **`RPO = 0`**.
+- Commits `RAIL-006` right before triggering **`ForcedFailover`** (simulating a sudden crash of the primary PostgreSQL VM in Zone 1).
+- Azure promotes the synchronous hot-standby in Zone 2 (`RPO = 0`) and flips the Private DNS `A` record (`172.19.2.5 -> 172.19.2.4`).
+- In the Live Cockpit & top ribbon, **both Java pods' observed `serverEndpoint` IPs switch from `172.19.2.5` to `172.19.2.4`** (`JVM DNS TTL = 5s` + HikariCP socket replacement) while **`RESTARTS = 0`** because `livenessProbe` is decoupled from database health!
+- **Why Azure Files doesn't fail over here:** Point out the teal Azure Files box — in production with `Premium_ZRS`, Azure Files synchronously writes across all 3 Availability Zones behind a single Private Endpoint IP, so a single-zone outage requires **zero** file-share switchover, DNS change, or remount.
 
 ### Messages to Land
 - *"AKS heals stateless compute; **managed database HA heals stateful data**."*

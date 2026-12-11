@@ -73,9 +73,10 @@ docker compose -f application/docker-compose.yml down -v
 ./scripts/validate.sh
 ```
 
-### 3. Run Resilience Scenarios
+### 3. Run Resilience Scenarios & Live Cockpit
 
 ```bash
+./scripts/watch.sh --cockpit       # Launch live browser Operator Cockpit at http://127.0.0.1:8090
 ./scenarios/container-failure.sh   # Scenario A (P0): JVM PID 1 termination & in-pod restart
 ./scenarios/pod-failure.sh         # Scenario B (P0): Pod deletion & ReplicaSet replacement
 ./scenarios/persistence-check.sh   # Scenario F (P1): DB + Azure Files SHA-256 survival
@@ -85,10 +86,12 @@ docker compose -f application/docker-compose.yml down -v
 ./scripts/reset-demo.sh            # Restore cluster to clean 2/2 baseline
 ```
 
-### 4. Cleanup & Cost Control
+### 4. Pause Compute (Save Cost Between Rehearsals) or Full Teardown
 
 ```bash
-./scripts/cleanup.sh --resource-group rg-aks-auto-demo
+./scripts/cluster-power.sh --stop    # Scale to 0 so NAP removes all user worker VMs (preserves cluster & DB)
+./scripts/cluster-power.sh --start   # Wake workloads (2/2 across AZs) + refresh desktop IP allowlist
+./scripts/cleanup.sh --resource-group rg-aks-auto-demo   # Permanently delete all Azure resources
 ```
 
 ## Publication Safety

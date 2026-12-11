@@ -9,6 +9,8 @@ import com.demo.rail.service.AttachmentStorageService;
 import com.demo.rail.service.DemoEventService;
 import com.demo.rail.service.InstanceIdentityService;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.List;
 import javax.sql.DataSource;
@@ -75,13 +77,29 @@ public class SystemStatusController {
         long start = System.nanoTime();
         try (Connection conn = dataSource.getConnection()) {
             boolean valid = conn.isValid(2);
+            String serverEndpoint = null;
+            String serverStartedAt = null;
+            if (valid && "postgres".equalsIgnoreCase(appProperties.storageMode())) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT host(inet_server_addr()), to_char(pg_postmaster_start_time() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')");
+                     ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        serverEndpoint = rs.getString(1);
+                        serverStartedAt = rs.getString(2);
+                    }
+                } catch (Exception ignored) {
+                    // Fallback gracefully on non-PostgreSQL drivers (e.g. H2)
+                }
+            }
             long latencyMs = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
             return new ComponentHealth(
                     valid ? "UP" : "DOWN",
                     appProperties.storageMode(),
                     latencyMs,
                     null,
-                    valid ? "Observed JDBC validation succeeded" : "JDBC connection validation returned false"
+                    valid ? "Observed JDBC validation succeeded" : "JDBC connection validation returned false",
+                    serverEndpoint,
+                    serverStartedAt
             );
         } catch (Exception ex) {
             long latencyMs = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
@@ -90,7 +108,9 @@ public class SystemStatusController {
                     appProperties.storageMode(),
                     latencyMs,
                     null,
-                    "Database connectivity check failed"
+                    "Database connectivity check failed",
+                    null,
+                    null
             );
         }
     }
@@ -104,7 +124,9 @@ public class SystemStatusController {
                 "shared-volume",
                 latencyMs,
                 writable,
-                writable ? "Observed write/delete probe succeeded" : "Attachment volume is not writable"
+                writable ? "Observed write/delete probe succeeded" : "Attachment volume is not writable",
+                null,
+                null
         );
     }
 }
