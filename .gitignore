@@ -23,6 +23,9 @@ kubeconfig.*
 **/build/
 **/.gradle/
 **/charts/*.tgz
+**/__pycache__/
+*.pyc
+*.tsbuildinfo
 
 # Local deployment output and evidence
 /artifacts/
