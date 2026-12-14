@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { sha256HexFallback } from './api/sha256';
+import { ProbeTimeline } from './components/ProbeTimeline';
 
 describe('Rail Requirements Manager UI', () => {
   beforeEach(() => {
@@ -80,5 +81,39 @@ describe('Rail Requirements Manager UI', () => {
     expect(sha256HexFallback(empty)).toBe(
       'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     );
+  });
+
+  it('keeps sticky pod colors when an older pod scrolls out of the sliding window', () => {
+    const noop = () => {};
+    const { rerender } = render(
+      <ProbeTimeline
+        samples={[
+          { timestamp: 't1', ok: true, statusCode: 200, latencyMs: 12, podName: 'pod-a', nodeName: 'n1', instanceId: 'j1' },
+          { timestamp: 't2', ok: true, statusCode: 200, latencyMs: 14, podName: 'pod-b', nodeName: 'n2', instanceId: 'j2' },
+        ]}
+        paused={false}
+        onTogglePause={noop}
+        onClear={noop}
+      />
+    );
+
+    expect(screen.getByText('Green = pod-a')).toBeInTheDocument();
+    expect(screen.getByText('Blue = pod-b')).toBeInTheDocument();
+
+    // Now pod-a scrolls off the window and replacement pod-c appears; pod-b must stay Blue!
+    rerender(
+      <ProbeTimeline
+        samples={[
+          { timestamp: 't2', ok: true, statusCode: 200, latencyMs: 14, podName: 'pod-b', nodeName: 'n2', instanceId: 'j2' },
+          { timestamp: 't3', ok: true, statusCode: 200, latencyMs: 15, podName: 'pod-c', nodeName: 'n1', instanceId: 'j3' },
+        ]}
+        paused={false}
+        onTogglePause={noop}
+        onClear={noop}
+      />
+    );
+
+    expect(screen.getByText('Blue = pod-b')).toBeInTheDocument();
+    expect(screen.getByText('Purple = pod-c')).toBeInTheDocument();
   });
 });

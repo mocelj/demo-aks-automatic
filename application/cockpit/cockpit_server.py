@@ -35,6 +35,7 @@ STATE: dict = {
     "pods": [],
     "events": [],
     "probes": [],
+    "podColorOrder": [],
     "podDbEndpoints": {},
     "postgres": {
         "server": PG_RESOURCE_ID.rsplit("/", 1)[-1] if PG_RESOURCE_ID else "postgresql",
@@ -105,6 +106,8 @@ def probe_loop() -> None:
 
         with STATE_LOCK:
             STATE["probes"] = (STATE["probes"] + [sample])[-80:]
+            if sample["pod"] and sample["pod"] not in STATE["podColorOrder"]:
+                STATE["podColorOrder"].append(sample["pod"])
             if sample["pod"] and sample["dbEndpoint"]:
                 STATE["podDbEndpoints"][sample["pod"]] = {
                     "endpoint": sample["dbEndpoint"],
@@ -408,7 +411,27 @@ HTML_PAGE = r"""<!doctype html>
   </div>
 
 <script>
-const POD_COLORS = ['#22c55e', '#38bdf8', '#a855f7', '#14b8a6'];
+const POD_PALETTE = [
+  { hex: '#22c55e', name: 'Green' },
+  { hex: '#38bdf8', name: 'Blue' },
+  { hex: '#a855f7', name: 'Purple' },
+  { hex: '#f59e0b', name: 'Amber' },
+  { hex: '#14b8a6', name: 'Teal' },
+  { hex: '#ec4899', name: 'Pink' },
+];
+const STICKY_POD_ORDER = [];
+
+function registerPodColor(podName) {
+  if (podName && !STICKY_POD_ORDER.includes(podName)) {
+    STICKY_POD_ORDER.push(podName);
+  }
+}
+
+function colorEntryForPod(podName) {
+  registerPodColor(podName);
+  const idx = STICKY_POD_ORDER.indexOf(podName);
+  return POD_PALETTE[(idx >= 0 ? idx : 0) % POD_PALETTE.length];
+}
 
 function renderTopology(data) {
   const pg = data.postgres || {};
@@ -535,21 +558,31 @@ async function refresh() {
       overall.textContent = last.ok ? 'IN-CLUSTER OBSERVER: 200 OK' : 'IN-CLUSTER OBSERVER: DEGRADED';
       overall.className = 'pill ' + (last.ok ? 'pill-ok' : 'pill-warn');
     }
-    const knownPods = Array.from(new Set(probes.filter(s => s.pod).map(s => s.pod)));
-    document.getElementById('probe-bars').innerHTML = probes.slice(-64).map(s => {
-      const idx = knownPods.indexOf(s.pod);
-      const col = s.ok ? POD_COLORS[(idx >= 0 ? idx : 0) % POD_COLORS.length] : '#ef4444';
+    for (const p of (data.podColorOrder || [])) registerPodColor(p);
+    const recentProbes = probes.slice(-64);
+    for (const s of recentProbes) registerPodColor(s.pod);
+
+    document.getElementById('probe-bars').innerHTML = recentProbes.map(s => {
+      const entry = colorEntryForPod(s.pod);
+      const col = s.ok ? entry.hex : '#ef4444';
       const h = s.ok ? Math.min(100, Math.max(25, Math.round(s.latencyMs * 1.5))) : 100;
-      return `<div class="bar" style="height:${h}%;background:${col}" title="${s.timestamp} | ${s.latencyMs}ms | pod=${s.pod} | db=${s.dbEndpoint}"></div>`;
+      return `<div class="bar" style="height:${h}%;background:${col}" title="${s.timestamp} | ${s.latencyMs}ms | pod=${s.pod} (${entry.name}) | db=${s.dbEndpoint}"></div>`;
     }).join('');
 
+    const activeBackendSet = new Set(pods.filter(p => p.component === 'rail-requirements' && p.status === 'Running').map(p => p.name));
+    const visiblePodSet = new Set(recentProbes.filter(s => s.pod).map(s => s.pod));
+    for (const ap of activeBackendSet) {
+      registerPodColor(ap);
+      visiblePodSet.add(ap);
+    }
+    const orderedLegendPods = STICKY_POD_ORDER.filter(p => visiblePodSet.has(p));
+
     const podSwatches = [
-      { col: '#22c55e', label: knownPods[0] ? `Green = ${knownPods[0]} (HTTP 200 OK)` : 'Green = Pod Replica 1 (HTTP 200 OK)' },
-      { col: '#38bdf8', label: knownPods[1] ? `Blue = ${knownPods[1]} (HTTP 200 OK)` : 'Blue = Pod Replica 2 (HTTP 200 OK)' },
-      ...knownPods.slice(2, 4).map((p, i) => ({
-        col: POD_COLORS[(i + 2) % POD_COLORS.length],
-        label: `Replacement = ${p} (HTTP 200 OK)`,
-      })),
+      ...orderedLegendPods.map(p => {
+        const entry = colorEntryForPod(p);
+        const stateNote = activeBackendSet.size > 0 && !activeBackendSet.has(p) ? 'replaced' : 'HTTP 200 OK';
+        return { col: entry.hex, label: `${entry.name} = ${p} (${stateNote})` };
+      }),
       { col: '#ef4444', label: 'Red = Error / Degraded (Timeout, HTTP 5xx, or DB Down)' },
     ];
     document.getElementById('probe-legend').innerHTML = `
