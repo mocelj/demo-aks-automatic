@@ -339,8 +339,30 @@ HTML_PAGE = r"""<!doctype html>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <a href="/" class="pill pill-link">&larr; Back to Business App</a>
+      <button type="button" onclick="const g=document.getElementById('cockpit-guide');g.style.display=g.style.display==='none'?'block':'none';" class="pill pill-link" style="cursor:pointer;background:rgba(168,85,247,0.18);color:#d8b4fe;border-color:rgba(168,85,247,0.45);">? Node Tiers &amp; Cockpit Guide</button>
       <span id="overall-pill" class="pill pill-ok">IN-CLUSTER OBSERVER</span>
       <span id="pg-pill" class="pill pill-ok">PG Zone: —</span>
+    </div>
+  </div>
+
+  <div id="cockpit-guide" class="card" style="display:none;margin-bottom:14px;border-color:#7c3aed;background:#131c31;">
+    <div class="card-title" style="color:#d8b4fe;">
+      <span>SRE Operator Cockpit &amp; AKS Automatic Node Tiers Reference</span>
+      <button type="button" onclick="document.getElementById('cockpit-guide').style.display='none';" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:0.85rem;">Close &times;</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;font-size:0.8rem;line-height:1.45;color:#cbd5e1;">
+      <div style="background:#0f172a;padding:10px 12px;border-radius:8px;border:1px solid #334155;">
+        <strong style="color:#38bdf8;">1. aks-hostedpool-*-vms* (system)</strong><br/>
+        <strong>Microsoft-hosted Managed System Pool</strong> — runs in Microsoft's backend subscription (<strong>$0 VM cost</strong> and <strong>0 vCPU quota</strong> in your subscription). Hosts CoreDNS, Konnectivity, Metrics Server, KEDA, VPA, and Istio control plane.
+      </div>
+      <div style="background:#0f172a;padding:10px 12px;border-radius:8px;border:1px solid #334155;">
+        <strong style="color:#fbbf24;">2. aks-aksmanagedap-system-surge-* (system)</strong><br/>
+        <strong>NAP System-Surge &amp; Add-on Pool</strong> — NAP-managed system VM in your subscription tainted <code>CriticalAddonsOnly</code>. Hosts cluster governance add-ons outside <code>hostedpool</code> (<strong>Azure Policy &amp; Gatekeeper</strong> enforcing Deployment Safeguards) plus system pod overflow.
+      </div>
+      <div style="background:#0f172a;padding:10px 12px;border-radius:8px;border:1px solid #334155;">
+        <strong style="color:#4ade80;">3. aks-aksmanagedap-default-* (user)</strong><br/>
+        <strong>NAP Application Worker Pool</strong> — provisioned dynamically by Karpenter (<code>NodePool: default</code>) exclusively for your workloads (<code>rail-demo</code>). Scales out on Pending pod demand and consolidates down to <strong>0 VMs</strong> when workloads scale to 0.
+      </div>
     </div>
   </div>
 

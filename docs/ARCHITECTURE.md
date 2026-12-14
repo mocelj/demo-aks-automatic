@@ -32,8 +32,26 @@ AKS Automatic locks down the managed `MC_*` node resource group, which prevents 
    - React 18 + TypeScript + Vite SPA served by `nginxinc/nginx-unprivileged:1.27-alpine` (`101:101`) with `readOnlyRootFilesystem: true`.
    - Proxies `/api/*` and `/actuator/health/*` to `http://rail-requirements:8080`.
    - Exposed to the operator's desktop via an IP-restricted `LoadBalancer` (`loadBalancerSourceRanges: [<desktop-ip>/32]`) with `kubectl port-forward` fallback.
-3. **`rail-batch-processor` (On-Demand Capacity Demand Profile):**
+3. **`rail-cockpit` (Hosted SRE Operator Cockpit — `/cockpit/`):**
+   - Non-root Python 3.12 (`10001:10001`, `readOnlyRootFilesystem: true`) Deployment exposed behind `rail-frontend` at `/cockpit/`.
+   - Uses a least-privilege read-only Kubernetes `ServiceAccount` (`get`/`list` only on `nodes`, `pods`, and `events`) and Azure Managed Identity `Reader` via IMDS to render real-time node tiers, pod placement, and PostgreSQL `ZoneRedundant` HA state without secrets.
+4. **`rail-batch-processor` (On-Demand Capacity Demand Profile):**
    - Optional Deployment (`3+` replicas requesting `2 vCPU` and `4 GiB` RAM each) applied during Scenario D to exceed free worker capacity and trigger NAP `NodeClaim` scale-out.
+
+## SRE Operator Cockpit & AKS Automatic Node Tiers
+
+The **SRE (Site Reliability Engineering) Operator Cockpit** (`/cockpit/` hosted on AKS, or `./scripts/watch.sh --cockpit` locally) provides the platform/infrastructure view alongside the business application:
+
+- **Multi-Zone Data-Plane Map:** Shows both `rail-requirements` replicas, their observed connected PostgreSQL Private IP (`inet_server_addr()`), Azure Private DNS resolution (`JVM TTL = 5s`), active PostgreSQL Primary vs. Synchronous Hot-Standby Availability Zone, and the multi-zone Azure Files NFS v4.1 mount.
+- **Four Live Infrastructure Panels:** Cluster Nodes, Observer HTTP Probe (`1.5s`), Application/Observer Replicas, and Namespace Events.
+
+### Understanding the Three Node Tiers Shown in `1. Kubernetes Nodes`
+
+| Node Name Pattern | Role | Provisioned & Billed Where | What Runs on It |
+|---|---|---|---|
+| **`aks-hostedpool-*-vms*`** *(3 nodes)* | `system` | **Microsoft-hosted backend subscription** (**$0 VM cost** to your subscription; consumes **0** customer vCPU quota) | Core AKS Automatic platform agents: `CoreDNS`, `konnectivity-agent`, `metrics-server`, `KEDA`, `VPA`, and `istiod` |
+| **`aks-aksmanagedap-system-surge-*`** *(1+ nodes)* | `system` | **Your subscription (`NodePool: system-surge`)**, auto-scaled by NAP; tainted `CriticalAddonsOnly` | Cluster security/governance add-ons outside `hostedpool` (such as **Azure Policy** and **Gatekeeper** enforcing Deployment Safeguards) plus overflow surge capacity for system pods |
+| **`aks-aksmanagedap-default-*`** *(0–N nodes)* | `user` | **Your subscription (`NodePool: default`)**, auto-provisioned & consolidated by NAP (Karpenter) | Exclusively customer application workloads (`rail-requirements`, `rail-frontend`, `rail-cockpit`, and burst `rail-batch-processor` pods); scales down to **0 VMs** when workloads scale to 0 |
 
 ## Multi-Zone Database Failover & Storage Continuity
 
