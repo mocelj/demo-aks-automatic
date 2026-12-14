@@ -24,6 +24,7 @@ NAMESPACE = os.environ.get("POD_NAMESPACE", "rail-demo")
 PROBE_TARGET_URL = os.environ.get("PROBE_TARGET_URL", f"http://rail-frontend.{NAMESPACE}.svc.cluster.local:80")
 PG_RESOURCE_ID = os.environ.get("PG_RESOURCE_ID", "")
 KUBELET_CLIENT_ID = os.environ.get("KUBELET_CLIENT_ID", "")
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "").strip()
 PORT = int(os.environ.get("PORT", "8090"))
 
 STATE_LOCK = threading.Lock()
@@ -31,6 +32,7 @@ STATE: dict = {
     "updatedAt": "",
     "probeMode": "in-cluster-observer",
     "targetUrl": PROBE_TARGET_URL,
+    "grafanaUrl": GRAFANA_URL,
     "nodes": [],
     "pods": [],
     "events": [],
@@ -342,6 +344,7 @@ HTML_PAGE = r"""<!doctype html>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <a href="/" class="pill pill-link">&larr; Back to Business App</a>
+      <a id="grafana-link" href="#" target="_blank" rel="noopener noreferrer" class="pill pill-link" style="display:none;background:rgba(249,115,22,0.18);color:#fdba74;border-color:rgba(249,115,22,0.48);">Azure Managed Grafana &nearr;</a>
       <button type="button" onclick="const g=document.getElementById('cockpit-guide');g.style.display=g.style.display==='none'?'block':'none';" class="pill pill-link" style="cursor:pointer;background:rgba(168,85,247,0.18);color:#d8b4fe;border-color:rgba(168,85,247,0.45);">? Node Tiers &amp; Cockpit Guide</button>
       <span id="overall-pill" class="pill pill-ok">IN-CLUSTER OBSERVER</span>
       <span id="pg-pill" class="pill pill-ok">PG Zone: —</span>
@@ -513,6 +516,11 @@ async function refresh() {
       `Probe Mode: ${data.probeMode}  •  Updated: ${data.updatedAt}  (For external desktop probing, run ./scripts/watch.sh --probe)`;
 
     const pg = data.postgres || {};
+    const gfLink = document.getElementById('grafana-link');
+    if (gfLink && data.grafanaUrl && /^https:\/\//i.test(data.grafanaUrl)) {
+      gfLink.href = data.grafanaUrl;
+      gfLink.style.display = 'inline-block';
+    }
     const pgPill = document.getElementById('pg-pill');
     pgPill.textContent = `PG Primary: Zone ${pg.primaryZone} | Standby: Zone ${pg.standbyZone} (${pg.haState})`;
     pgPill.className = 'pill ' + (pg.haState === 'Healthy' ? 'pill-ok' : 'pill-warn');

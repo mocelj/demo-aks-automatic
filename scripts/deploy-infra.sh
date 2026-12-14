@@ -112,7 +112,21 @@ PG_FQDN="$(echo "$OUTPUTS_JSON" | jq -r '.postgresServerFqdn.value // empty')"
 PG_DB="$(echo "$OUTPUTS_JSON" | jq -r '.postgresDatabaseName.value // empty')"
 ST_ACCOUNT="$(echo "$OUTPUTS_JSON" | jq -r '.storageAccountName.value // empty')"
 ST_SHARE="$(echo "$OUTPUTS_JSON" | jq -r '.storageShareName.value // empty')"
+AMW_ID="$(echo "$OUTPUTS_JSON" | jq -r '.monitorWorkspaceId.value // empty')"
+GRAFANA_ID="$(echo "$OUTPUTS_JSON" | jq -r '.grafanaId.value // empty')"
+GRAFANA_URL="$(echo "$OUTPUTS_JSON" | jq -r '.grafanaEndpoint.value // empty')"
 
+if [[ "$ENABLE_MONITORING" == "true" && -n "$AMW_ID" && -n "$GRAFANA_ID" ]]; then
+  echo "=== [deploy-infra] Syncing Prebuilt Managed Prometheus Dashboards in Grafana ==="
+  az grafana integrations monitor add \
+    --resource-group "$RESOURCE_GROUP" \
+    --name "$(basename "$GRAFANA_ID")" \
+    --monitor-name "$(basename "$AMW_ID")" \
+    --monitor-resource-group "$RESOURCE_GROUP" \
+    --only-show-errors -o none 2>/dev/null || true
+fi
+
+EXISTING_APP_URL="$(grep '^APP_BASE_URL=' "${REPO_ROOT}/.env.local" 2>/dev/null | cut -d= -f2- | tr -d '"' || echo "")"
 cat > "${REPO_ROOT}/.env.local" <<EOF
 AZURE_RESOURCE_GROUP="${RESOURCE_GROUP}"
 AZURE_LOCATION="${LOCATION}"
@@ -126,13 +140,16 @@ POSTGRES_FQDN="${PG_FQDN}"
 POSTGRES_DB="${PG_DB}"
 STORAGE_ACCOUNT_NAME="${ST_ACCOUNT}"
 STORAGE_SHARE_NAME="${ST_SHARE}"
+GRAFANA_ENDPOINT="${GRAFANA_URL}"
 EOF
+[[ -n "$EXISTING_APP_URL" ]] && echo "APP_BASE_URL=\"${EXISTING_APP_URL}\"" >> "${REPO_ROOT}/.env.local"
 
 echo "  AKS Cluster         : ${CLUSTER_NAME} (SKU=${CLUSTER_SKU})"
 echo "  ACR                 : ${ACR_LOGIN_SERVER}"
 echo "  VNet                : ${VNET_NAME}"
 [[ -n "$PG_FQDN" ]] && echo "  PostgreSQL FQDN     : ${PG_FQDN}"
 [[ -n "$ST_ACCOUNT" ]] && echo "  Storage Account     : ${ST_ACCOUNT} (share=${ST_SHARE})"
+[[ -n "$GRAFANA_URL" ]] && echo "  Managed Grafana URL : ${GRAFANA_URL}"
 
 echo "=== [deploy-infra] Configuring local kubeconfig for desktop access ==="
 az aks get-credentials \

@@ -63,6 +63,8 @@ spec:
               value: {{ .Values.cockpit.pgResourceId | quote }}
             - name: KUBELET_CLIENT_ID
               value: {{ .Values.cockpit.kubeletClientId | quote }}
+            - name: GRAFANA_URL
+              value: {{ .Values.cockpit.grafanaUrl | quote }}
           readinessProbe:
             httpGet:
               path: /healthz

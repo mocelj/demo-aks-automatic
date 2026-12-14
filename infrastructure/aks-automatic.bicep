@@ -30,9 +30,6 @@ param adminPrincipalId string = ''
 ])
 param adminPrincipalType string = 'User'
 
-@description('Optional Log Analytics workspace ID when monitoring is enabled.')
-param logAnalyticsWorkspaceId string = ''
-
 @description('Tags applied to resources.')
 param tags object = {}
 
@@ -70,19 +67,6 @@ resource aks 'Microsoft.ContainerService/managedClusters@2026-06-02-preview' = {
       systemNodeSubnetID: systemNodeSubnetId
       nodeSubnetID: userNodeSubnetId
     }
-    ingressProfile: {
-      webAppRouting: {
-        enabled: true
-      }
-    }
-    addonProfiles: !empty(logAnalyticsWorkspaceId) ? {
-      omsagent: {
-        enabled: true
-        config: {
-          logAnalyticsWorkspaceResourceID: logAnalyticsWorkspaceId
-        }
-      }
-    } : {}
   }
 }
 

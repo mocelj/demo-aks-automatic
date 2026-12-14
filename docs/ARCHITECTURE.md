@@ -53,6 +53,20 @@ The **SRE (Site Reliability Engineering) Operator Cockpit** (`/cockpit/` hosted 
 | **`aks-aksmanagedap-system-surge-*`** *(1+ nodes)* | `system` | **Your subscription (`NodePool: system-surge`)**, auto-scaled by NAP; tainted `CriticalAddonsOnly` | Cluster security/governance add-ons outside `hostedpool` (such as **Azure Policy** and **Gatekeeper** enforcing Deployment Safeguards) plus overflow surge capacity for system pods |
 | **`aks-aksmanagedap-default-*`** *(0–N nodes)* | `user` | **Your subscription (`NodePool: default`)**, auto-provisioned & consolidated by NAP (Karpenter) | Exclusively customer application workloads (`rail-requirements`, `rail-frontend`, `rail-cockpit`, and burst `rail-batch-processor` pods); scales down to **0 VMs** when workloads scale to 0 |
 
+## Observability: Managed Prometheus & Azure Managed Grafana (`monitoring.bicep`)
+
+When `--enable-monitoring` is passed to `./scripts/deploy-infra.sh`, the platform provisions AKS Automatic's Azure-managed observability stack:
+
+1. **Azure Monitor Workspace (Managed Prometheus) & `MSProm` Data Collection Rule:** `monitoring.bicep` creates the Azure Monitor Workspace, Data Collection Endpoint/Rule (`MSProm`), and Prometheus Recording Rule Groups, while `helm/aks-demo/templates/prometheus-forwarder.yaml` runs hardened non-root `kube-state-metrics`, unprivileged `node-exporter`, and `prometheus` (`--enable-feature=agent`) streaming `kubelet`/`cAdvisor`/`kube-state-metrics`/`node` series via Managed Identity (`Monitoring Metrics Publisher`, zero secrets) into Azure Monitor Workspace (18-month managed retention, no in-cluster TSDB).
+2. **Azure Managed Grafana (`Standard` SKU):** Linked via `Monitoring Data Reader` Managed Identity RBAC (`adminPrincipalId` granted `Grafana Admin`) and preloaded with official **Azure Managed Prometheus** dashboards:
+   - **Kubernetes / Compute Resources / Namespace (Pods)** — filter `namespace = rail-demo` to show CPU, memory, resource requests/limits, and pod lifecycle timelines during Scenarios A–D.
+   - **Kubernetes / Compute Resources / Cluster & Node (Pods)** — visualize cluster CPU/memory utilization and NAP burst node join (`Standard_D4als_v6`) / consolidation during Scenario D.
+   - **Kubernetes / Kubelet** — inspect running pods/containers per node across `hostedpool`, `system-surge`, and `default` NAP worker pools.
+3. **Log Analytics Workspace:** Provisioned alongside Managed Prometheus for centralized diagnostics and audit retention.
+4. **How `/cockpit/` and Managed Grafana Complement Each Other:**
+   - **SRE Operator Cockpit (`/cockpit/`):** Sub-2-second live topology & HTTP availability view tailored for 15-minute live fault-injection demos (sticky per-pod bar colors, Multi-Zone PostgreSQL primary/standby IP map, plus a direct **`Azure Managed Grafana ↗`** button in the header).
+   - **Azure Managed Grafana (`GRAFANA_ENDPOINT`):** Enterprise historical time-series retention, PromQL querying, recording/alerting rules, and multi-cluster fleet dashboards.
+
 ## Multi-Zone Database Failover & Storage Continuity
 
 ![Animated PostgreSQL Zone-Redundant Failover & Pod Reconnection](assets/db-zone-failover.svg)

@@ -65,8 +65,8 @@ docker compose -f application/docker-compose.yml down -v
 # 3. Build and push versioned linux/amd64 images to ACR
 ./scripts/build-push.sh --version 1.0.0
 
-# 4. Provision Phase 3 private data tier (PostgreSQL Flexible Server + Azure Files RWX)
-./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --phase 3
+# 4. Provision Phase 3 private data tier (+ optional Managed Prometheus & Managed Grafana)
+./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --phase 3 --enable-monitoring
 
 # 5. Deploy Helm release with secrets, probes, PDB, and desktop IP restriction
 ./scripts/deploy-app.sh --mode full

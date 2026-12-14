@@ -1,0 +1,459 @@
+{{- if and .Values.monitoring.enabled .Values.monitoring.ingestionUrl }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rail-ksm-sa
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Namespace }}-ksm-reader
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources:
+      - configmaps
+      - endpoints
+      - limitranges
+      - namespaces
+      - nodes
+      - persistentvolumeclaims
+      - persistentvolumes
+      - pods
+      - replicationcontrollers
+      - resourcequotas
+      - services
+    verbs: ["list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets", "deployments", "replicasets", "statefulsets"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs", "jobs"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "volumeattachments"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-ksm-reader
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Namespace }}-ksm-reader
+subjects:
+  - kind: ServiceAccount
+    name: rail-ksm-sa
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rail-ksm
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rail-ksm
+    app.kubernetes.io/component: monitoring
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http-metrics
+      port: 8080
+      targetPort: http-metrics
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: rail-ksm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rail-ksm
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rail-ksm
+    app.kubernetes.io/component: monitoring
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rail-ksm
+  template:
+    metadata:
+      labels:
+        app: rail-ksm
+        app.kubernetes.io/name: rail-ksm
+        app.kubernetes.io/component: monitoring
+        {{- include "aks-demo.commonLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: rail-ksm-sa
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kube-state-metrics
+          image: {{ .Values.monitoring.kubeStateMetricsImage | quote }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --port=8080
+            - --telemetry-port=8081
+            - --resources=configmaps,cronjobs,daemonsets,deployments,endpoints,horizontalpodautoscalers,ingresses,jobs,leases,limitranges,namespaces,networkpolicies,nodes,persistentvolumeclaims,persistentvolumes,poddisruptionbudgets,pods,replicasets,replicationcontrollers,resourcequotas,services,statefulsets,storageclasses,volumeattachments
+          ports:
+            - name: http-metrics
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http-metrics
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rail-node-exporter
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rail-node-exporter
+    app.kubernetes.io/component: monitoring
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: rail-node-exporter
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: rail-node-exporter
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rail-node-exporter
+    app.kubernetes.io/component: monitoring
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rail-node-exporter
+  template:
+    metadata:
+      labels:
+        app: rail-node-exporter
+        app.kubernetes.io/name: rail-node-exporter
+        app.kubernetes.io/component: monitoring
+        {{- include "aks-demo.commonLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.azure.com/mode: user
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: node-exporter
+          image: {{ .Values.monitoring.nodeExporterImage | quote }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.meminfo
+            - --collector.loadavg
+            - --collector.uname
+            - --collector.time
+            - --collector.stat
+            - --collector.vmstat
+            - --collector.netdev
+            - --web.listen-address=:9100
+          ports:
+            - name: metrics
+              containerPort: 9100
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rail-prom-sa
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Namespace }}-prom-reader
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - nodes/metrics
+      - services
+      - endpoints
+      - pods
+      - namespaces
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs:
+      - /metrics
+      - /metrics/cadvisor
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-prom-reader
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Namespace }}-prom-reader
+subjects:
+  - kind: ServiceAccount
+    name: rail-prom-sa
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rail-prom-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      external_labels:
+        cluster: {{ .Values.monitoring.clusterName | quote }}
+        {{- if .Values.monitoring.clusterResourceId }}
+        microsoft_resourceid: {{ .Values.monitoring.clusterResourceId | quote }}
+        {{- end }}
+
+    scrape_configs:
+      - job_name: "kube-state-metrics"
+        honor_labels: true
+        static_configs:
+          - targets: ["rail-ksm:8080"]
+
+      - job_name: "cadvisor"
+        honor_labels: true
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        tls_config:
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
+
+      - job_name: "kubelet"
+        honor_labels: true
+        scheme: https
+        metrics_path: /metrics
+        tls_config:
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: instance
+
+      - job_name: "node"
+        honor_labels: true
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - {{ .Release.Namespace | quote }}
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: rail-node-exporter
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: instance
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+
+    remote_write:
+      - url: {{ .Values.monitoring.ingestionUrl | quote }}
+        azuread:
+          cloud: AzurePublic
+          managed_identity:
+            client_id: {{ .Values.monitoring.kubeletClientId | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rail-prom-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: rail-prom-agent
+    app.kubernetes.io/component: monitoring
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rail-prom-agent
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ printf "%s-v2" .Values.monitoring.ingestionUrl | sha256sum }}
+      labels:
+        app: rail-prom-agent
+        app.kubernetes.io/name: rail-prom-agent
+        app.kubernetes.io/component: monitoring
+        {{- include "aks-demo.commonLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: rail-prom-sa
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          image: {{ .Values.monitoring.prometheusImage | quote }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --enable-feature=agent
+            - --storage.agent.path=/prometheus
+            - --web.listen-address=:9090
+          ports:
+            - name: web
+              containerPort: 9090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: web
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: wal
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: rail-prom-config
+        - name: wal
+          emptyDir: {}
+{{- end }}

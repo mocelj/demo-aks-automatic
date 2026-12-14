@@ -52,6 +52,8 @@ var storageAccountName = take('${cleanPrefix}nfs${uniqueSuffix}', 24)
 var clusterName = '${namePrefix}-aks'
 var pgServerName = '${namePrefix}-pg-${uniqueSuffix}'
 var logWorkspaceName = '${namePrefix}-law-${uniqueSuffix}'
+var monitorWorkspaceName = '${namePrefix}-amw-${uniqueSuffix}'
+var grafanaName = take('${cleanPrefix}-gf-${uniqueSuffix}', 23)
 
 module network './network.bicep' = {
   name: 'deploy-network'
@@ -72,15 +74,6 @@ module acr './acr.bicep' = {
   }
 }
 
-module monitoring './monitoring.bicep' = if (enableMonitoring) {
-  name: 'deploy-monitoring'
-  params: {
-    location: location
-    workspaceName: logWorkspaceName
-    tags: tags
-  }
-}
-
 module aks './aks-automatic.bicep' = {
   name: 'deploy-aks-automatic'
   params: {
@@ -93,7 +86,22 @@ module aks './aks-automatic.bicep' = {
     acrName: acr.outputs.acrName
     adminPrincipalId: adminPrincipalId
     adminPrincipalType: adminPrincipalType
-    logAnalyticsWorkspaceId: enableMonitoring ? monitoring!.outputs.workspaceId : ''
+    tags: tags
+  }
+}
+
+module monitoring './monitoring.bicep' = if (enableMonitoring) {
+  name: 'deploy-monitoring'
+  params: {
+    location: location
+    workspaceName: logWorkspaceName
+    monitorWorkspaceName: monitorWorkspaceName
+    grafanaName: grafanaName
+    clusterName: clusterName
+    clusterResourceId: aks.outputs.clusterId
+    kubeletObjectId: aks.outputs.kubeletObjectId
+    adminPrincipalId: adminPrincipalId
+    adminPrincipalType: adminPrincipalType
     tags: tags
   }
 }
@@ -132,4 +140,8 @@ output postgresServerFqdn string = enableDataServices ? postgresql!.outputs.serv
 output postgresDatabaseName string = enableDataServices ? postgresql!.outputs.databaseName : ''
 output storageAccountName string = enableDataServices ? storage!.outputs.storageAccountName : ''
 output storageShareName string = enableDataServices ? storage!.outputs.shareName : ''
+output logAnalyticsWorkspaceId string = enableMonitoring ? monitoring!.outputs.workspaceId : ''
+output monitorWorkspaceId string = enableMonitoring ? monitoring!.outputs.monitorWorkspaceId : ''
+output grafanaId string = enableMonitoring ? monitoring!.outputs.grafanaId : ''
+output grafanaEndpoint string = enableMonitoring ? monitoring!.outputs.grafanaEndpoint : ''
 

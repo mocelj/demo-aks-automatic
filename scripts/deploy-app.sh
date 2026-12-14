@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 NAMESPACE="${K8S_NAMESPACE:-rail-demo}"
 BACKEND_VERSION="${BACKEND_VERSION:-${APP_VERSION:-1.0.1}}"
 FRONTEND_VERSION="${FRONTEND_VERSION:-1.0.4}"
-COCKPIT_VERSION="${COCKPIT_VERSION:-1.0.3}"
+COCKPIT_VERSION="${COCKPIT_VERSION:-1.0.4}"
 ACR_LOGIN_SERVER="${ACR_LOGIN_SERVER:-}"
 RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-rg-aks-auto-demo}"
 LOCATION="${AZURE_LOCATION:-swedencentral}"
@@ -59,6 +59,10 @@ HELM_ARGS=(
   --set "frontend.image.tag=${FRONTEND_VERSION}"
   --set "cockpit.image.tag=${COCKPIT_VERSION}"
 )
+
+if [[ -n "${GRAFANA_ENDPOINT:-}" ]]; then
+  HELM_ARGS+=(--set "cockpit.grafanaUrl=${GRAFANA_ENDPOINT}")
+fi
 
 UNIQUE_SUFFIX="${ACR_NAME#railaksdemoacr}"
 if [[ -z "$UNIQUE_SUFFIX" || "$UNIQUE_SUFFIX" == "${ACR_NAME:-}" ]]; then
@@ -117,6 +121,30 @@ if [[ "$USE_DATA" == "true" ]]; then
       --set "cockpit.pgResourceId=${PG_RES_ID}"
       --set "cockpit.kubeletClientId=${KUBELET_CLIENT_ID}"
     )
+
+    if [[ -n "${GRAFANA_ENDPOINT:-}" ]]; then
+      DCR_NAME="MSProm-${LOCATION}-${AKS_CLUSTER_NAME:-railaksdemo-aks}"
+      DCR_RES_ID="$(az monitor data-collection rule show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query id -o tsv 2>/dev/null || echo "")"
+      DCR_IMM_ID="$(az monitor data-collection rule show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query immutableId -o tsv 2>/dev/null || echo "")"
+      DCE_METRICS_URL="$(az monitor data-collection endpoint show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query metricsIngestion.endpoint -o tsv 2>/dev/null || echo "")"
+      AKS_RES_ID="$(az aks show -g "$RESOURCE_GROUP" -n "${AKS_CLUSTER_NAME:-railaksdemo-aks}" --query id -o tsv 2>/dev/null || echo "")"
+      if [[ -n "$DCR_RES_ID" && -n "$DCR_IMM_ID" && -n "$DCE_METRICS_URL" ]]; then
+        az role assignment create \
+          --role "Monitoring Metrics Publisher" \
+          --scope "$DCR_RES_ID" \
+          --assignee-object-id "$KUBELET_OBJ_ID" \
+          --assignee-principal-type ServicePrincipal \
+          --only-show-errors -o none 2>/dev/null || true
+        PROM_INGEST_URL="${DCE_METRICS_URL}/dataCollectionRules/${DCR_IMM_ID}/streams/Microsoft-PrometheusMetrics/api/v1/write?api-version=2023-04-24"
+        HELM_ARGS+=(
+          --set "monitoring.enabled=true"
+          --set "monitoring.clusterName=${AKS_CLUSTER_NAME:-railaksdemo-aks}"
+          --set "monitoring.clusterResourceId=${AKS_RES_ID}"
+          --set-string "monitoring.ingestionUrl=${PROM_INGEST_URL}"
+          --set "monitoring.kubeletClientId=${KUBELET_CLIENT_ID}"
+        )
+      fi
+    fi
   fi
 
   HELM_ARGS+=(

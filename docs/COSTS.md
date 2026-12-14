@@ -14,9 +14,10 @@ Estimates below reflect standard pay-as-you-go list pricing in **Sweden Central*
 | **Azure Storage + Azure Files** | `Premium_LRS` `FileStorage` (`100 GiB` NFS v4.1 EiT share + 1 Private Endpoint) | ~$0.03 | ~$0.75 | ~$23 |
 | **Azure Container Registry** | `Basic` SKU | ~$0.007 | ~$0.17 | ~$5 |
 | **Networking (LB / Public IP / DNS)** | Standard Load Balancer + 2 Private DNS Zones | ~$0.04 | ~$0.95 | ~$28 |
-| **Total (While Provisioned)** | | **~$0.83–$0.96/hr** | **~$20–$23/day** | **~$600–$700/mo** |
+| **Managed Prometheus + Managed Grafana** *(when `--enable-monitoring` enabled)* | Azure Monitor Workspace + Azure Managed Grafana (`Standard`, 2 instance units + active user) + Log Analytics | ~$0.09 | ~$2.20 | ~$65 |
+| **Total (Core + Managed Grafana)** | | **~$0.92–$1.05/hr** | **~$22–$25/day** | **~$665–$765/mo** |
 
-*Note: Optional Azure Monitor / Container Insights (`enableMonitoring=false` by default) is omitted to avoid unnecessary log ingestion charges.*
+*Note: Passing `--enable-monitoring` to `scripts/deploy-infra.sh` provisions Log Analytics, Azure Monitor Managed Prometheus, and Azure Managed Grafana (`Standard`). Omit `--enable-monitoring` if Managed Grafana is not needed (`enableMonitoring=false` default in Bicep).*
 
 ## Ongoing Cost Controls
 
