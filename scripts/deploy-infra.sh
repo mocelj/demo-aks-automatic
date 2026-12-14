@@ -113,16 +113,19 @@ PG_DB="$(echo "$OUTPUTS_JSON" | jq -r '.postgresDatabaseName.value // empty')"
 ST_ACCOUNT="$(echo "$OUTPUTS_JSON" | jq -r '.storageAccountName.value // empty')"
 ST_SHARE="$(echo "$OUTPUTS_JSON" | jq -r '.storageShareName.value // empty')"
 AMW_ID="$(echo "$OUTPUTS_JSON" | jq -r '.monitorWorkspaceId.value // empty')"
+PROM_INGEST_URL="$(echo "$OUTPUTS_JSON" | jq -r '.prometheusIngestionUrl.value // empty')"
 GRAFANA_ID="$(echo "$OUTPUTS_JSON" | jq -r '.grafanaId.value // empty')"
 GRAFANA_URL="$(echo "$OUTPUTS_JSON" | jq -r '.grafanaEndpoint.value // empty')"
 
 if [[ "$ENABLE_MONITORING" == "true" && -n "$AMW_ID" && -n "$GRAFANA_ID" ]]; then
   echo "=== [deploy-infra] Syncing Prebuilt Managed Prometheus Dashboards in Grafana ==="
-  az grafana integrations monitor add \
+  az extension add --name amg --only-show-errors 2>/dev/null || true
+  az grafana integration monitor add \
     --resource-group "$RESOURCE_GROUP" \
     --name "$(basename "$GRAFANA_ID")" \
     --monitor-name "$(basename "$AMW_ID")" \
-    --monitor-resource-group "$RESOURCE_GROUP" \
+    --monitor-rg-name "$RESOURCE_GROUP" \
+    --skip-role-assignments true \
     --only-show-errors -o none 2>/dev/null || true
 fi
 
@@ -140,6 +143,7 @@ POSTGRES_FQDN="${PG_FQDN}"
 POSTGRES_DB="${PG_DB}"
 STORAGE_ACCOUNT_NAME="${ST_ACCOUNT}"
 STORAGE_SHARE_NAME="${ST_SHARE}"
+PROMETHEUS_INGESTION_URL="${PROM_INGEST_URL}"
 GRAFANA_ENDPOINT="${GRAFANA_URL}"
 EOF
 [[ -n "$EXISTING_APP_URL" ]] && echo "APP_BASE_URL=\"${EXISTING_APP_URL}\"" >> "${REPO_ROOT}/.env.local"

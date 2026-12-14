@@ -11,7 +11,7 @@ Arrange your screen so the audience can see both **user-visible behavior** and *
 - **Left 60% of screen — Safari:** Open your HTTPS demo URL (`APP_BASE_URL` from `.env.local`) showing the **Rail Requirements Manager** with a valid TLS padlock.
 - **Right 40% of screen — Hosted SRE Operator Cockpit (`/cockpit/`) + Azure Managed Grafana Tab:**
   - **Tab 1 — Hosted SRE Operator Cockpit (`/cockpit/` on Azure):** Click **`SRE Operator Cockpit ->`** in the top-right header of the main portal (opens `<APP_BASE_URL>/cockpit/`) for real-time 1.5s fault-injection visibility: Multi-Zone Pod -> Private DNS -> PostgreSQL connection map, sticky per-pod HTTP availability bars, `Nodes`, `Pods`, and `Namespace Events`.
-  - **Tab 2 — Azure Managed Grafana (`GRAFANA_ENDPOINT` from `.env.local`):** Keep **Dashboards -> Azure Managed Prometheus -> `Kubernetes / Compute Resources / Namespace (Pods)`** (`namespace = rail-demo`) and **`Kubernetes / Compute Resources / Cluster`** open in a second browser tab so you can pivot immediately when ops/platform stakeholders ask *"What built-in enterprise monitoring comes with AKS Automatic?"*
+  - **Tab 2 — Azure Managed Grafana (`GRAFANA_ENDPOINT` from `.env.local`):** Keep **Dashboards -> Azure Managed Prometheus -> `Kubernetes / Compute Resources / Namespace (Pods)`** (`namespace = rail-demo`), **`Kubernetes / Compute Resources / Cluster`**, and **Dashboards -> Azure Monitor -> `Azure / Insights / PostgreSQL / Flexible Server Monitoring (V2)`** open so you can pivot immediately to built-in compute and data-tier observability.
   - **Or classic 3 Terminal panes** (`./scripts/watch.sh --terminals`):
     1. **Pods watch:** `./scripts/watch.sh --pods`
     2. **Nodes & VM SKUs watch:** `./scripts/watch.sh --nodes`

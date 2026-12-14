@@ -142,6 +142,7 @@ output storageAccountName string = enableDataServices ? storage!.outputs.storage
 output storageShareName string = enableDataServices ? storage!.outputs.shareName : ''
 output logAnalyticsWorkspaceId string = enableMonitoring ? monitoring!.outputs.workspaceId : ''
 output monitorWorkspaceId string = enableMonitoring ? monitoring!.outputs.monitorWorkspaceId : ''
+output prometheusIngestionUrl string = enableMonitoring ? monitoring!.outputs.prometheusIngestionUrl : ''
 output grafanaId string = enableMonitoring ? monitoring!.outputs.grafanaId : ''
 output grafanaEndpoint string = enableMonitoring ? monitoring!.outputs.grafanaEndpoint : ''
 

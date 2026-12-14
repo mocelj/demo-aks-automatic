@@ -125,17 +125,27 @@ if [[ "$USE_DATA" == "true" ]]; then
     if [[ -n "${GRAFANA_ENDPOINT:-}" ]]; then
       DCR_NAME="MSProm-${LOCATION}-${AKS_CLUSTER_NAME:-railaksdemo-aks}"
       DCR_RES_ID="$(az monitor data-collection rule show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query id -o tsv 2>/dev/null || echo "")"
-      DCR_IMM_ID="$(az monitor data-collection rule show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query immutableId -o tsv 2>/dev/null || echo "")"
-      DCE_METRICS_URL="$(az monitor data-collection endpoint show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query metricsIngestion.endpoint -o tsv 2>/dev/null || echo "")"
       AKS_RES_ID="$(az aks show -g "$RESOURCE_GROUP" -n "${AKS_CLUSTER_NAME:-railaksdemo-aks}" --query id -o tsv 2>/dev/null || echo "")"
-      if [[ -n "$DCR_RES_ID" && -n "$DCR_IMM_ID" && -n "$DCE_METRICS_URL" ]]; then
-        az role assignment create \
-          --role "Monitoring Metrics Publisher" \
-          --scope "$DCR_RES_ID" \
-          --assignee-object-id "$KUBELET_OBJ_ID" \
-          --assignee-principal-type ServicePrincipal \
-          --only-show-errors -o none 2>/dev/null || true
-        PROM_INGEST_URL="${DCE_METRICS_URL}/dataCollectionRules/${DCR_IMM_ID}/streams/Microsoft-PrometheusMetrics/api/v1/write?api-version=2023-04-24"
+      PROM_INGEST_URL="${PROMETHEUS_INGESTION_URL:-}"
+      if [[ -z "$PROM_INGEST_URL" && -n "$DCR_RES_ID" ]]; then
+        DCR_IMM_ID="$(az monitor data-collection rule show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query immutableId -o tsv 2>/dev/null || echo "")"
+        DCE_METRICS_URL="$(az monitor data-collection endpoint show -g "$RESOURCE_GROUP" -n "$DCR_NAME" --query metricsIngestion.endpoint -o tsv 2>/dev/null || echo "")"
+        if [[ -n "$DCR_IMM_ID" && -n "$DCE_METRICS_URL" ]]; then
+          PROM_INGEST_URL="${DCE_METRICS_URL}/dataCollectionRules/${DCR_IMM_ID}/streams/Microsoft-PrometheusMetrics/api/v1/write?api-version=2023-04-24"
+        fi
+      fi
+      if [[ -n "$DCR_RES_ID" ]]; then
+        HAS_MMP="$(az role assignment list --scope "$DCR_RES_ID" --assignee "$KUBELET_OBJ_ID" --query "[?roleDefinitionName=='Monitoring Metrics Publisher'] | length(@)" -o tsv 2>/dev/null || echo "0")"
+        if [[ "$HAS_MMP" == "0" ]]; then
+          az role assignment create \
+            --role "Monitoring Metrics Publisher" \
+            --scope "$DCR_RES_ID" \
+            --assignee-object-id "$KUBELET_OBJ_ID" \
+            --assignee-principal-type ServicePrincipal \
+            --only-show-errors -o none 2>/dev/null || true
+        fi
+      fi
+      if [[ -n "$PROM_INGEST_URL" ]]; then
         HELM_ARGS+=(
           --set "monitoring.enabled=true"
           --set "monitoring.clusterName=${AKS_CLUSTER_NAME:-railaksdemo-aks}"

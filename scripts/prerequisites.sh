@@ -62,6 +62,11 @@ PROVIDERS=(
   Microsoft.Storage
   Microsoft.Network
   Microsoft.ManagedIdentity
+  Microsoft.Monitor
+  Microsoft.Dashboard
+  Microsoft.Insights
+  Microsoft.AlertsManagement
+  Microsoft.OperationalInsights
 )
 for rp in "${PROVIDERS[@]}"; do
   STATE="$(az provider show --namespace "$rp" --query registrationState -o tsv 2>/dev/null || echo "Unknown")"
