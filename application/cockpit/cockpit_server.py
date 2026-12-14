@@ -387,6 +387,7 @@ HTML_PAGE = r"""<!doctype html>
       <div class="card-title"><span>2. In-Cluster Observer HTTP Probe (1.5s Interval)</span><span id="probe-stats" style="color:var(--muted);font-size:0.75rem;"></span></div>
       <div id="probe-latest" style="font-size:0.8rem;font-family:ui-monospace,monospace;color:#cbd5e1;"></div>
       <div class="bars" id="probe-bars"></div>
+      <div id="probe-legend" style="margin-top:9px;font-size:0.75rem;color:var(--muted);line-height:1.5;"></div>
     </div>
 
     <div class="card">
@@ -541,6 +542,27 @@ async function refresh() {
       const h = s.ok ? Math.min(100, Math.max(25, Math.round(s.latencyMs * 1.5))) : 100;
       return `<div class="bar" style="height:${h}%;background:${col}" title="${s.timestamp} | ${s.latencyMs}ms | pod=${s.pod} | db=${s.dbEndpoint}"></div>`;
     }).join('');
+
+    const podSwatches = [
+      { col: '#22c55e', label: knownPods[0] ? `Green = ${knownPods[0]} (HTTP 200 OK)` : 'Green = Pod Replica 1 (HTTP 200 OK)' },
+      { col: '#38bdf8', label: knownPods[1] ? `Blue = ${knownPods[1]} (HTTP 200 OK)` : 'Blue = Pod Replica 2 (HTTP 200 OK)' },
+      ...knownPods.slice(2, 4).map((p, i) => ({
+        col: POD_COLORS[(i + 2) % POD_COLORS.length],
+        label: `Replacement = ${p} (HTTP 200 OK)`,
+      })),
+      { col: '#ef4444', label: 'Red = Error / Degraded (Timeout, HTTP 5xx, or DB Down)' },
+    ];
+    document.getElementById('probe-legend').innerHTML = `
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-family:ui-monospace,monospace;color:#cbd5e1;">
+        ${podSwatches.map(sw => `
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span style="width:10px;height:10px;border-radius:2px;background:${sw.col};display:inline-block;"></span>
+            ${sw.label}
+          </span>`).join('')}
+      </div>
+      <div style="margin-top:4px;color:#94a3b8;">
+        Alternating <strong>green</strong> and <strong>blue</strong> bars show Kubernetes load-balancing healthy responses across distinct backend pods (bar height = latency); a <strong>red</strong> full-height bar marks a failed or degraded probe check.
+      </div>`;
 
     document.getElementById('events-body').innerHTML = (data.events || []).slice(0, 8).map(e => `
       <tr>
