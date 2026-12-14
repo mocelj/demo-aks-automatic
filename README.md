@@ -18,7 +18,7 @@ The repository uses a sample **Rail Requirements Manager** workload (Java 21 / S
 
 ![AKS Automatic Resilience & Stateful Persistence Architecture](docs/assets/architecture.svg)
 
-> **Step-by-Step Workbook:** Start with **[docs/DEMO-WALKTHROUGH.md](docs/DEMO-WALKTHROUGH.md)** for the guided lab exercises, expected telemetry in the SRE Cockpit and Managed Grafana, and architectural scope boundaries.
+> **Step-by-Step Workbook:** Start with **[docs/WORKBOOK.md](docs/WORKBOOK.md)** for the guided lab exercises, expected telemetry in the SRE Cockpit and Managed Grafana, and architectural scope boundaries (or **[docs/RUNBOOK.md](docs/RUNBOOK.md)** for the compact CLI checklist).
 
 ## Repository Layout
 
