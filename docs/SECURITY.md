@@ -23,7 +23,7 @@
    - **Desktop Application Access (HTTPS/TLS):** `scripts/deploy-app.sh` attaches an Azure Public IP DNS label (`<prefix>.<region>.cloudapp.azure.com`), obtains a publicly trusted **Let's Encrypt TLSv1.2/TLSv1.3 certificate** via `scripts/provision-tls.py` (stored only in Kubernetes Secret `rail-tls-secret` and gitignored `secrets/tls/`), enforces `HTTP 301 -> HTTPS` + HSTS, and locks `loadBalancerSourceRanges` to the operator's `/32` public IPv4 address.
    - **No Public Fault-Injection Endpoint:** Process termination in Scenario A uses authenticated `kubectl exec` by a cluster admin — no HTTP kill/debug route exists in the web application.
 
-5. **Upload Input Validation & Publication Hygiene:**
+5. **Upload Input Validation & Secret Hygiene:**
    - Multipart uploads enforce a `10 MiB` cap, extension allowlisting, filename sanitization, path-traversal prevention (`normalize()` + base-directory prefix check), and atomic temp-file promotion with orphan cleanup.
-   - `scripts/validate.sh` scans tracked files to block customer names, vendor names, and user/subscription identifiers before commit.
+   - `scripts/validate.sh` scans tracked files to block private keys or populated credential material before commit.
 

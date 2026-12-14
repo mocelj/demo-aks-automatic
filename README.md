@@ -1,21 +1,24 @@
-# AKS Automatic Resilience & Persistence Demo — Rail Requirements Manager
+# AKS Automatic Resilience & Persistence Workbook
 
-A customer-neutral reference implementation and live demonstration of **Azure Kubernetes Service (AKS) Automatic** application-tier self-healing, demand-driven Node Auto-Provisioning (NAP), and stateful persistence for a rail safety & signalling requirements workload.
+A hands-on engineering workbook and fault-injection lab for evaluating **Azure Kubernetes Service (AKS) Automatic** application-tier recovery, demand-driven Node Auto-Provisioning (NAP), and stateful persistence across **Azure Database for PostgreSQL Flexible Server** and **Azure Files NFS v4.1**.
 
-## What This Repository Demonstrates
+The repository uses a sample **Rail Requirements Manager** workload (Java 21 / Spring Boot 3.4 + React 18) together with repeatable fault-injection scripts and external HTTP probes so practitioners can observe how each recovery layer behaves — and measure its exact boundaries — on a live cluster.
 
-1. **Container Process Recovery (P0):** Terminating the Java PID 1 process triggers an in-place `kubelet` container restart inside the **same Pod** (`restartCount` increments, pod UID unchanged, JVM `instanceId` rotates) while the surviving replica serves traffic.
-2. **Pod Deletion & Reconciliation (P0):** Deleting a Pod triggers standard Kubernetes `ReplicaSet` reconciliation to schedule a replacement Pod while active replicas maintain service.
-3. **Controlled Worker-Node Drain (P1):** Draining a demo worker node demonstrates planned voluntary maintenance governed by `PodDisruptionBudget` (`minAvailable: 1`) and cross-node `topologySpreadConstraints` — explicitly distinguished from unplanned node failure.
-4. **Demand-Driven Node Auto-Provisioning (P1):** Deploying CPU/memory-intensive `rail-batch-processor` replicas causes Pending pods to trigger AKS NAP (Karpenter) `NodeClaim` creation and automatic Azure VM SKU selection.
-5. **Stateful Persistence Across Pod Replacement (P1):** Requirements metadata in **Azure Database for PostgreSQL Flexible Server** (private VNet access) and uploaded specification files on **Azure Files CSI (`ReadWriteMany` NFS v4.1 with TLS encryption-in-transit over Private Endpoint, shared keys disabled)** survive pod replacement with verified `SHA-256` integrity.
-6. **Independent End-to-End Availability Measurement:** An external desktop probe (`scripts/probe.py`) samples HTTP responses every `1.0s` from outside the cluster and exports structured JSON/CSV timelines without conflating sampled HTTP success with a zero-downtime guarantee.
+## Lab Exercises Covered
+
+1. **In-Pod Process Crash (`Scenario A`):** Terminating PID 1 (`java`) triggers a node-local `kubelet` restart inside the **same Pod** (`restartCount` increments, pod UID unchanged, JVM `instanceId` rotates) while the second replica serves requests.
+2. **Pod Deletion & Reconciliation (`Scenario B`):** Deleting a Pod triggers Kubernetes `ReplicaSet` scheduling of a replacement Pod while active replicas maintain availability.
+3. **Controlled Worker-Node Drain (`Scenario C`):** Draining a worker node exercises voluntary maintenance governed by `PodDisruptionBudget` (`minAvailable: 1`) and cross-node `topologySpreadConstraints` — explicitly distinguished from unplanned node failure.
+4. **Demand-Driven Node Auto-Provisioning (`Scenario D`):** Scheduling CPU/memory-intensive batch pods exceeds existing node headroom, triggering AKS NAP (Karpenter) `NodeClaim` provisioning, VM SKU selection, and subsequent scale-down consolidation.
+5. **Unplanned Worker-Node Loss (`Scenario E`):** Ungraceful worker removal illustrates multi-AZ replica continuity alongside asynchronous NAP capacity replacement (and its distinction from the slower OS/host `aks-auto-repair` loop).
+6. **Stateful Persistence Across Pod Replacement (`Scenario F`):** Relational records in private **PostgreSQL Flexible Server** and uploaded files on **Azure Files CSI (`ReadWriteMany` NFS v4.1 with TLS encryption-in-transit over Private Endpoint, shared keys disabled)** survive pod replacement with verified `SHA-256` integrity.
+7. **Zone-Redundant Database Failover (`Scenario G`):** Forcing a primary PostgreSQL crash promotes the synchronous standby in a secondary Availability Zone (`RPO = 0`) while decoupled Kubernetes liveness probes prevent cascading pod restarts (`RESTARTS = 0`).
 
 ## Architecture
 
 ![AKS Automatic Resilience & Stateful Persistence Architecture](docs/assets/architecture.svg)
 
-> **Presenter Guide:** See **[docs/DEMO-WALKTHROUGH.md](docs/DEMO-WALKTHROUGH.md)** for the step-by-step live walkthrough, screen layout, talking points, and key messages to land at each stage.
+> **Step-by-Step Workbook:** Start with **[docs/DEMO-WALKTHROUGH.md](docs/DEMO-WALKTHROUGH.md)** for the guided lab exercises, expected telemetry in the SRE Cockpit and Managed Grafana, and architectural scope boundaries.
 
 ## Repository Layout
 
@@ -23,24 +26,24 @@ A customer-neutral reference implementation and live demonstration of **Azure Ku
 application/
   backend/                 Java 21 + Spring Boot 3.4 + JPA + Flyway + Actuator + JUnit tests
   frontend/                React 18 + TypeScript + Vite + Vitest suite + Nginx reverse proxy
-  cockpit/                 Hosted read-only SRE Operator Cockpit (/cockpit/ via K8s RBAC + IMDS)
+  cockpit/                 Read-only SRE Operator Cockpit (/cockpit/ via K8s RBAC + IMDS)
   Dockerfile.backend       Multi-stage non-root (UID 10001) container build
   Dockerfile.frontend      Multi-stage non-root (UID 101) container build
   Dockerfile.cockpit       Non-root (UID 10001) read-only SRE Cockpit container build
   docker-compose.yml       Local full-stack environment (PostgreSQL 16 + backend + frontend)
 infrastructure/
-  main.bicep               Orchestrates network, ACR, AKS Automatic, PostgreSQL, and Storage
+  main.bicep               Orchestrates network, ACR, AKS Automatic, PostgreSQL, Storage, Monitoring
   network.bicep            Custom VNet (172.19.0.0/16), 5 subnets, UAMI + Network Contributor
   acr.bicep                Azure Container Registry (admin disabled, kubelet AcrPull)
   aks-automatic.bicep      AKS Automatic + managed system pool + Entra RBAC role assignments
-  postgresql.bicep         Private PostgreSQL Flexible Server + Private DNS zone
-  storage.bicep            Private Storage Account + 10 GiB Azure Files share + Private Endpoint
-  monitoring.bicep         Optional Log Analytics Workspace
-helm/aks-demo/             AKS Automatic Safeguards-compliant Helm chart
-scenarios/                 Automated resilience & persistence experiment scripts (A, B, C, D, F)
-scripts/                   Prerequisites, deploy, build, watch, probe, validate, reset, cleanup
-tests/                     Automated smoke, E2E, and repeatable P0 resilience suites
-docs/                      Architecture, 20-min runbook, troubleshooting, security, costs, results
+  postgresql.bicep         Private PostgreSQL Flexible Server (ZoneRedundant HA) + Private DNS
+  storage.bicep            Private Storage Account + 100 GiB Azure Files NFS v4.1 + Private Endpoint
+  monitoring.bicep         Managed Prometheus, MSProm DCR/recording rules, Managed Grafana, Log Analytics
+helm/aks-demo/             AKS Automatic Safeguards-compliant Helm chart + Prometheus agent
+scenarios/                 Automated fault-injection & persistence scripts (Scenarios A–D, F, G)
+scripts/                   Prerequisites, deploy, build, watch, probe, validate, pause/resume, cleanup
+tests/                     Automated smoke, E2E, and repeatable resilience suites
+docs/                      Workbook guide, architecture, quick runbook, security, costs, measured results
 ```
 
 ## Quickstart
@@ -88,7 +91,7 @@ docker compose -f application/docker-compose.yml down -v
 ./scripts/reset-demo.sh            # Restore cluster to clean 2/2 baseline
 ```
 
-### 4. Pause Compute (Save Cost Between Rehearsals) or Full Teardown
+### 4. Pause Compute Between Lab Sessions or Tear Down
 
 ```bash
 ./scripts/cluster-power.sh --stop    # Scale to 0 so NAP removes all user worker VMs (preserves cluster & DB)
@@ -96,7 +99,11 @@ docker compose -f application/docker-compose.yml down -v
 ./scripts/cleanup.sh --resource-group rg-aks-auto-demo   # Permanently delete all Azure resources
 ```
 
-## Publication Safety
+## Configuration & Secret Hygiene
 
-Keep all committed content suitable for public release. Never commit customer names, third-party proprietary product names, private source specifications, credentials, subscription/tenant identifiers, or unsanitized environment dumps. Local settings (`.env*`), generated credentials (`secrets/`), and raw run outputs (`evidence/`, `artifacts/`) are excluded via `.gitignore`.
+Local environment overrides (`.env`, `.env.local`), generated credentials and TLS material (`secrets/`), and raw probe logs (`evidence/`, `artifacts/`) are gitignored by default. Copy `.env.example` to `.env` if you want to customize region, resource group, or naming prefixes locally.
+
+## License
+
+This project is released under the [MIT License](LICENSE).
 

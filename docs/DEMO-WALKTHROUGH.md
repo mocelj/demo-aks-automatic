@@ -1,23 +1,23 @@
-# Presenter Walkthrough & Key Messages Guide (15–20 Minutes)
+# Hands-On Resilience Workbook & Scenario Guide
 
-This guide is designed for the presenter delivering the live **AKS Automatic Resilience & Persistence** demonstration. For each stage, it pairs **exact actions**, **what the audience sees**, and the **core architectural messages to land** (plus guardrails on what *not* to overclaim).
+This workbook walks step-by-step through evaluating **AKS Automatic** compute self-healing, demand-driven Node Auto-Provisioning (NAP), and stateful data-tier failover. Each lab exercise pairs **exact commands**, **expected telemetry**, and **architectural scope boundaries** (including what each experiment does *not* prove).
 
 ---
 
-## Recommended Screen Layout (Before Starting)
+## Workspace Layout (Before Running Exercises)
 
-Arrange your screen so the audience can see both **user-visible behavior** and **platform reconciliation** simultaneously:
+To observe **client-perceived availability** alongside **cluster reconciliation** simultaneously, open two views side by side:
 
-- **Left 60% of screen — Safari:** Open your HTTPS demo URL (`APP_BASE_URL` from `.env.local`) showing the **Rail Requirements Manager** with a valid TLS padlock.
-- **Right 40% of screen — Hosted SRE Operator Cockpit (`/cockpit/`) + Azure Managed Grafana Tab:**
-  - **Tab 1 — Hosted SRE Operator Cockpit (`/cockpit/` on Azure):** Click **`SRE Operator Cockpit ->`** in the top-right header of the main portal (opens `<APP_BASE_URL>/cockpit/`) for real-time 1.5s fault-injection visibility: Multi-Zone Pod -> Private DNS -> PostgreSQL connection map, sticky per-pod HTTP availability bars, `Nodes`, `Pods`, and `Namespace Events`.
-  - **Tab 2 — Azure Managed Grafana (`GRAFANA_ENDPOINT` from `.env.local`):** Keep **Dashboards -> Azure Managed Prometheus -> `Kubernetes / Compute Resources / Namespace (Pods)`** (`namespace = rail-demo`), **`Kubernetes / Compute Resources / Cluster`**, and **Dashboards -> Azure Monitor -> `Azure / Insights / PostgreSQL / Flexible Server Monitoring (V2)`** open so you can pivot immediately to built-in compute and data-tier observability.
-  - **Or classic 3 Terminal panes** (`./scripts/watch.sh --terminals`):
-    1. **Pods watch:** `./scripts/watch.sh --pods`
-    2. **Nodes & VM SKUs watch:** `./scripts/watch.sh --nodes`
+- **Left pane — Browser (`APP_BASE_URL` from `.env.local`):** Open the **Rail Requirements Manager** web UI over HTTPS.
+- **Right pane — SRE Operator Cockpit + Azure Managed Grafana (or CLI watches):**
+  - **Tab 1 — Hosted SRE Operator Cockpit (`<APP_BASE_URL>/cockpit/`):** Click **`SRE Operator Cockpit ->`** in the top-right header of the web UI to inspect the live Multi-Zone Pod -> Private DNS -> PostgreSQL connection map, sticky per-pod HTTP availability bars, `Nodes`, `Pods`, and `Namespace Events`. *(Alternatively run `./scripts/watch.sh --cockpit` locally for a desktop-originated HTTP probe.)*
+  - **Tab 2 — Azure Managed Grafana (`GRAFANA_ENDPOINT` from `.env.local`):** Open **Dashboards -> Azure Managed Prometheus -> `Kubernetes / Compute Resources / Namespace (Pods)`** (`namespace = rail-demo`), **`Kubernetes / Compute Resources / Cluster`**, and **Dashboards -> Azure Monitor -> `Azure / Insights / PostgreSQL / Flexible Server Monitoring (V2)`** (`Last 15 minutes`, `10s` refresh).
+  - **Optional CLI Terminal Watches (`./scripts/watch.sh --terminals`):**
+    1. **Pods:** `./scripts/watch.sh --pods`
+    2. **Nodes & VM SKUs:** `./scripts/watch.sh --nodes`
     3. **External Desktop HTTP Probe:** `./scripts/watch.sh --probe`
 
-Run a quick pre-flight 5 minutes before presenting:
+Reset to a clean `2/2` baseline before starting:
 ```bash
 ./scripts/reset-demo.sh
 ./scripts/validate.sh
@@ -25,157 +25,144 @@ Run a quick pre-flight 5 minutes before presenting:
 
 ---
 
-## Step 0 — Framing & Architecture Baseline (Minutes 0–3)
+## Exercise 0 — Architecture & Telemetry Baseline
 
-### What to Do
-1. Point to the architecture diagram (`docs/assets/architecture.svg`) or `README.md`.
-2. In Safari, highlight the **Top Instance Telemetry Ribbon** (Responding Pod, Worker Node, JVM Instance ID, Database `postgres ~1 ms`, Shared Volume `RWX ~24 ms`).
-3. Point to the **Client HTTP Availability Sampler** bar chart alternating between green and blue bars.
-4. Click `RAIL-001` (*Emergency braking validation*) and `RAIL-002` (*Signalling interface compatibility*).
+### Procedure
+1. Review the topology diagram (`docs/assets/architecture.svg`).
+2. In the web UI, inspect the **Top Instance Telemetry Ribbon** (Responding Pod, Worker Node, JVM Instance ID, Database `postgres ~1 ms`, Shared Volume `RWX`).
+3. Observe the **Client HTTP Availability Sampler** alternating between green and blue bars.
+4. Select `RAIL-001` (*Emergency braking validation*) and `RAIL-002` (*Signalling interface compatibility*).
 
-### What the Audience Sees
-- Two distinct pod colors alternating smoothly in the browser availability chart.
-- Two `rail-requirements` replicas running on **two separate `Standard_D4als_v6` worker nodes** in different Availability Zones, while AKS system components run isolated on managed system nodes.
+### Expected Telemetry
+- Two distinct pod colors alternate across consecutive HTTP samples, confirming requests are load-balanced across two active backend pods.
+- Both `rail-requirements` replicas run on **separate `Standard_D4als_v6` worker nodes** across Availability Zones, while AKS platform components run on isolated system nodes (`aks-hostedpool-*` and `system-surge`).
 
-### Messages to Land
-- *"This simulator models a stateful enterprise requirements-management application tier running on **AKS Automatic** — stateless Java 21 compute replicas in front of private **Azure Database for PostgreSQL** and shared **Azure Files NFS v4.1** storage."*
-- *"Notice we didn't hand-craft node pools, CNI policies, or Pod Security admission rules: **AKS Automatic** enforces Deployment Safeguards, Baseline/Restricted Pod Security, Cilium networking, and Node Auto-Provisioning out of the box."*
-- *"Throughout the demo, we separate **observed user-visible availability** (measured from outside the cluster) from **internal Kubernetes recovery events**."*
+### Architectural Notes
+- The workload separates **stateless Java 21 compute replicas** from **private Azure Database for PostgreSQL** and **Azure Files NFS v4.1** storage.
+- **AKS Automatic** enforces Deployment Safeguards, Pod Security Standards, Cilium overlay networking, and Node Auto-Provisioning by default without manual node-pool definitions.
+- Throughout these exercises, keep **externally sampled HTTP availability** separate from **internal Kubernetes recovery duration**.
 
 ---
 
-## Step 1 — Scenario A: In-Pod JVM Process Crash (Minutes 3–6)
+## Exercise 1 — Scenario A: In-Pod JVM Process Crash
 
-### What to Do
-Run in your command terminal:
+### Procedure
 ```bash
 ./scenarios/container-failure.sh
 ```
 
-### What the Audience Sees
-- **Pods terminal:** The target pod name **does not change**, its `STATUS` briefly cycles, and `RESTARTS` increments from `0` to `1`.
-- **Browser & External Probe:** Requests immediately route exclusively to the surviving replica on the other worker node (`0` failed 1-second probe checks in validated runs).
-- ** ~20 seconds later:** The restarted JVM passes its Spring Boot startup/readiness probes and rejoins rotation — same `podName`, **new `jvm-...` Instance ID** and reset uptime in the top ribbon.
+### Expected Telemetry
+- **Pods view:** The target pod name **remains unchanged**, its status briefly cycles, and `RESTARTS` increments (`0 -> 1`).
+- **HTTP probe & UI:** Traffic shifts to the surviving replica on the second worker node (`0` failed 1.0s external probe samples in baseline runs).
+- **Grafana (`Namespace (Pods)`):** The crashed pod's memory working set drops to `0` and rebounds while CPU spikes for ~15–20s during Spring Boot startup.
+- **~20 seconds later:** Once startup and readiness probes pass, the pod rejoins Service endpoints — keeping the same `podName` with a **new `jvm-...` Instance ID** and reset uptime.
 
-### Messages to Land
-- *"This is **Level 1 self-healing — node-local `kubelet` recovery**. Kubernetes didn't even need to reschedule a new Pod or touch Azure compute; `kubelet` restarted the crashed JVM inside the existing Pod sandbox in ~20 seconds."*
-- *"Why didn't users see errors while Java warmed up? Two things worked together: **two active replicas** and **decoupled startup/readiness/liveness probes** so traffic only hits a JVM once Spring Boot is genuinely ready."*
-- ** Precision guardrail:** *"Our external probe samples every 1.0 second — `0` failed samples demonstrates strong request continuity, though we never claim mathematical zero sub-millisecond packet loss if a socket was mid-flight when PID 1 died."*
+### Architectural Notes & Scope Boundaries
+- **Control loop tested:** Node-local **`kubelet` container restart** inside an existing Pod sandbox — no `ReplicaSet` scheduling or VM provisioning is involved.
+- **Why traffic stays healthy during JVM warm-up:** Two active replicas combined with **decoupled `startupProbe` / `readinessProbe` / `livenessProbe`** keep traffic off the restarting container until Spring Boot is ready.
+- **Measurement boundary:** A `1.0s` polling probe confirms request continuity across sampling intervals, not mathematical zero sub-second resets for an in-flight TCP request at the instant PID 1 exits.
 
 ---
 
-## Step 2 — Scenario B & F: Pod Deletion + Stateful Persistence Proof (Minutes 6–10)
+## Exercise 2 — Scenario B & F: Pod Deletion & Stateful Persistence
 
-### What to Do
-1. Run the combined persistence + pod-deletion scenario:
+### Procedure
+1. Run the combined persistence + pod-replacement check:
    ```bash
    ./scenarios/persistence-check.sh
    ```
-   *(Or create a requirement + upload a `.txt`/`.pdf` file live in Safari, note the `Responding Pod`, and run `./scenarios/pod-failure.sh`.)*
-2. In Safari, click **`RAIL-005`** in the table, then click **`Verify SHA-256 Now`** on `rail-005-evidence.txt`.
+   *(Or create a requirement + upload a `.txt`/`.pdf` attachment in the UI, note the `Responding Pod`, and run `./scenarios/pod-failure.sh`.)*
+2. Select **`RAIL-005`** in the UI and click **`Verify SHA-256 Now`** on `rail-005-evidence.txt`.
 
-### What the Audience Sees
-- Requirement `RAIL-005` and its file attachment are written through Pod A and hashed (`SHA-256`).
-- Pod A is deleted (`Terminating`); Kubernetes `ReplicaSet` immediately creates a brand-new Pod (`ContainerCreating -> Running` in ~19s) while Pod B serves traffic uninterrupted.
-- Clicking **Verify SHA-256 Now** downloads the file through the surviving/replacement pod and displays a green **`MATCH`** badge proving byte-for-byte integrity.
+### Expected Telemetry
+- `RAIL-005` metadata and its attachment file are written via Pod A along with an initial `SHA-256` digest.
+- Pod A is deleted (`Terminating`); the `ReplicaSet` controller immediately creates a replacement pod (`Running` in ~19s) while Pod B serves all requests (retaining its sticky bar color in the probe chart until the replacement pod joins with a new color).
+- Clicking **Verify SHA-256 Now** downloads the attachment via the surviving/replacement pod and confirms a byte-identical **`MATCH`**.
 
-### Messages to Land
-- *"This is **Level 2 self-healing — Kubernetes `ReplicaSet` reconciliation**. Pods are disposable cattle; when one disappears, the control plane converges back to `2/2` automatically."*
-- *"Self-healing compute only helps if state lives outside the Pod: relational metadata sits in **private PostgreSQL Flexible Server**, and attachment bytes live on **Azure Files NFS v4.1 with TLS encryption-in-transit** over a Private Endpoint — with Storage Account shared keys completely disabled (`allowSharedKeyAccess: false`)."*
-- ** Precision guardrail:** *"Be clear on architectural boundaries: AKS self-healing recovers the **application compute tier**. Database high availability (zone-redundant HA), backups, and storage RPO/RTO are configured and governed at the Azure data layer."*
+### Architectural Notes & Scope Boundaries
+- **Control loop tested:** Standard Kubernetes **`ReplicaSet` reconciliation** paired with externalized state.
+- **Storage posture:** Relational state resides in private **PostgreSQL Flexible Server**, and shared files reside on **Azure Files NFS v4.1 with TLS encryption-in-transit (`encryptInTransit: true`)** over a Private Endpoint with Storage Account shared keys disabled (`allowSharedKeyAccess: false`).
+- **Scope boundary:** Kubernetes self-healing recovers only stateless compute; database HA, point-in-time backups, and storage RPO/RTO are governed independently at the Azure data layer.
 
 ---
 
-## Step 3 — Scenario C: Controlled Worker-Node Drain (Minutes 10–14)
+## Exercise 3 — Scenario C: Controlled Worker-Node Drain (Planned Maintenance)
 
-### What to Do
-Run:
+### Procedure
 ```bash
 ./scenarios/node-drain.sh --yes
 ```
 
-### What the Audience Sees
-- The script first verifies `PodDisruptionBudget` (`minAvailable: 1`), confirms the two replicas are on **distinct worker nodes**, and blocks execution if a managed system node were ever targeted.
-- **Nodes terminal:** One user worker node transitions to `Ready,SchedulingDisabled`.
-- **Pods terminal:** One backend replica is evicted while `PodDisruptionBudget` guarantees the second replica stays untouched and serving (`144/144` HTTP 200 checks observed).
-- Because strict `topologySpreadConstraints` (`DoNotSchedule`) require replicas on distinct hosts, **AKS Node Auto-Provisioning (NAP)** automatically provisions a fresh replacement `Standard_D4als_v6` worker in ~2 minutes and reclaims the empty drained node!
+### Expected Telemetry
+- Pre-checks confirm `PodDisruptionBudget` (`minAvailable: 1`), verify replicas sit on **distinct worker nodes**, and refuse to drain `system` nodes.
+- **Nodes view:** One user worker transitions to `Ready,SchedulingDisabled`.
+- **Pods view:** One backend replica is evicted while `PodDisruptionBudget` keeps the second replica running (`144/144` HTTP 200 checks in reference runs).
+- Because strict `topologySpreadConstraints` (`whenUnsatisfiable: DoNotSchedule`) forbid co-locating both replicas on the remaining node, **AKS Node Auto-Provisioning (NAP)** provisions a fresh `Standard_D4als_v6` worker in ~2 minutes and consolidates the drained node.
 
-### Messages to Land
-- *"Here we simulate **planned infrastructure maintenance** — OS patching, Kubernetes upgrades, or node replacement."*
-- *"Notice how three safeguards cooperate: **`topologySpreadConstraints`** prevented both replicas from sitting on the same VM, **`PodDisruptionBudget (minAvailable: 1)`** forbids evicting both pods at once, and **AKS NAP** automatically stood up clean replacement capacity so strict cross-node anti-affinity stayed intact."*
-- ** Precision guardrail (Crucial):** *"Let's be 100% transparent: **`kubectl drain` is a voluntary, planned disruption** — it is **not** an unplanned VM crash or an **AKS Node Auto-Repair** test. Real unplanned node auto-repair (when a VM goes unhealthy) is a separate AKS platform loop (reboot -> reimage -> redeploy) that runs asynchronously over ~10–60 minutes, while Kubernetes reschedules pods onto healthy capacity in the meantime."*
+### Architectural Notes & Scope Boundaries
+- **Control loop tested:** Voluntary eviction (`kubectl drain`) coordinated with **`PodDisruptionBudget`**, **`topologySpreadConstraints`**, and **AKS NAP**.
+- **Critical distinction:** **`kubectl drain` is a planned, voluntary maintenance operation** — it does **not** test unplanned VM failure or **AKS Node Auto-Repair**. Real AKS Node Auto-Repair (`reboot -> reimage -> redeploy` when a node stays `NotReady` >5 minutes) runs asynchronously over ~10–60 minutes.
 
-### Optional Clip Right After Step 3 — Scenario E Video: Unplanned Worker Node Loss (`docs/assets/node-auto-repair-demo.mp4`)
-- **What to Do:** Play **`docs/assets/node-auto-repair-demo.mp4`** (`37s` 1080p recording captured on this live cluster).
-- **What the Audience Sees:** One worker node is removed abruptly without a prior `kubectl drain` -> the surviving replica in the other Availability Zone serves **100% of external HTTPS checks (`21/21` HTTP 200)** -> AKS Node Auto-Provisioning automatically stands up a replacement `Standard_D4als_v6` worker VM and restores `2/2` cross-AZ spread in **`117.4s`**.
-- **Messages to Land:**
-  - *"First, AKS Automatic's `nrg-lockdown` Deny Assignment prevents even Subscription Owners from accidentally running `az vm stop` on managed worker VMs."*
-  - *"Second, when an unplanned node failure occurs, multi-AZ replicas keep users online immediately while NAP replaces lost capacity in ~2 minutes (and for underlying OS/host hangs >5 minutes, `aks-auto-repair` runs `reboot -> reimage -> redeploy` asynchronously in the background)."*
+### Reference Recording — Scenario E: Unplanned Worker-Node Loss (`docs/assets/node-auto-repair-demo.mp4`)
+- Because full OS/host `NotReady` auto-repair takes 10+ minutes (and AKS Automatic's `nrg-lockdown` Deny Assignment blocks manual `az vm stop` on `MC_*` VMs even for Subscription Owners), `docs/assets/node-auto-repair-demo.mp4` (`37s`) captures an abrupt ungraceful `kubectl delete node` without prior drain: the surviving AZ replica serves `21/21` HTTPS checks while NAP provisions replacement `Standard_D4als_v6` capacity in `117.4s`.
 
 ---
 
-## Step 3b (Optional Live ~90s or Pre-Recorded Video) — Scenario G: Database Self-Healing (`ZoneRedundant` Forced Failover)
+## Exercise 4 — Scenario G: Zone-Redundant PostgreSQL Failover
 
 ![Animated PostgreSQL Zone-Redundant Failover](assets/db-zone-failover.svg)
 
-### What to Do
-- **Live (~60–90s):** Run `./scenarios/db-failover.sh --yes` while watching `http://127.0.0.1:8090` (Live Operator Cockpit), **or**
-- **Pre-recorded (`25s` 1080p MP4):** Play **`docs/assets/db-zone-failover-demo.mp4`**.
+### Procedure
+- **Live (~60–90s):** Run `./scenarios/db-failover.sh --yes` while watching `/cockpit/` and Managed Grafana (**`PostgreSQL Flexible Server Monitoring (V2)`**), **or**
+- **Reference video (`25s`):** View **`docs/assets/db-zone-failover-demo.mp4`**.
 
-### What the Audience Sees
-- Commits `RAIL-006` right before triggering **`ForcedFailover`** (simulating a sudden crash of the primary PostgreSQL VM in Zone 1).
-- Azure promotes the synchronous hot-standby in Zone 2 (`RPO = 0`) and flips the Private DNS `A` record (`172.19.2.5 -> 172.19.2.4`).
-- In the Live Cockpit & top ribbon, **both Java pods' observed `serverEndpoint` IPs switch from `172.19.2.5` to `172.19.2.4`** (`JVM DNS TTL = 5s` + HikariCP socket replacement) while **`RESTARTS = 0`** because `livenessProbe` is decoupled from database health!
-- **Why Azure Files doesn't fail over here:** Point out the teal Azure Files box — in production with `Premium_ZRS`, Azure Files synchronously writes across all 3 Availability Zones behind a single Private Endpoint IP, so a single-zone outage requires **zero** file-share switchover, DNS change, or remount.
+### Expected Telemetry
+- `RAIL-006` is committed immediately prior to triggering **`ForcedFailover`** on the primary PostgreSQL instance.
+- Azure promotes the synchronous hot-standby in the secondary Availability Zone (`RPO = 0`) and updates the Private DNS `A` record (`172.19.2.x -> 172.19.2.y`).
+- In `/cockpit/` and the UI ribbon, both Java pods switch their observed `serverEndpoint` IP within seconds (`networkaddress.cache.ttl=5` + HikariCP connection replacement) while **`RESTARTS = 0`** across both pods.
 
-### Messages to Land
-- *"AKS heals stateless compute; **managed database HA heals stateful data**."*
-- *"Notice `RESTARTS = 0` on both Java pods: because we never tie Kubernetes **liveness** to database connectivity, a 45-second database failover never triggers a cascading pod-restart storm — HikariCP simply reconnects once the standby promotes."*
+### Architectural Notes & Scope Boundaries
+- **Why `RESTARTS = 0`:** Kubernetes `livenessProbe` checks only JVM `livenessState` (never database reachability), preventing a ~45s database failover from triggering a pod-restart storm.
+- **Why Azure Files requires no intra-region zone switchover:** With `Premium_ZRS`, Azure Files replicates synchronously across 3 Availability Zones behind a single Private Endpoint IP, so single-zone loss requires no DNS flip or NFS remount.
 
 ---
 
-## Step 4 — Scenario D: Demand-Driven NAP Scale-Out & Consolidation (Minutes 14–18)
+## Exercise 5 — Scenario D: Demand-Driven NAP Scale-Out & Consolidation
 
-### What to Do
-Run:
+### Procedure
 ```bash
 ./scenarios/nap-scale-out.sh
 ```
 
-### What the Audience Sees
-- Deploys `rail-batch-processor` (`5` replicas × `2 vCPU / 4 GiB` RAM), exceeding free headroom on the two existing worker nodes.
-- **Pods terminal:** `3` batch pods immediately show `Pending`.
-- **Nodes terminal:** Within seconds, Karpenter creates `NodeClaim`s, selects optimal **`Standard_D4als_v6`** VMs across Availability Zones, boots and joins **3 new worker nodes** in ~90 seconds, and transitions all `5/5` batch pods to `Running`.
-- Once verified, the script deletes `rail-batch-processor` — within ~3 minutes, AKS NAP automatically consolidates and removes the 3 idle burst VMs.
+### Expected Telemetry
+- Deploys `rail-batch-processor` (`5` replicas × `2 vCPU / 4 GiB` RAM), exceeding free headroom on the two baseline workers.
+- **Pods view:** `3` batch pods enter `Pending`.
+- **Nodes & Grafana (`Cluster` / `Kubelet`):** Karpenter creates `NodeClaim`s, selects **`Standard_D4als_v6`** VMs across Availability Zones, joins **3 new worker nodes** in ~90s (`Kubelet` running nodes `6 -> 9`), and transitions all `5/5` batch pods to `Running`.
+- After the script deletes `rail-batch-processor`, NAP consolidates the 3 idle burst VMs back down after ~3 minutes (`9 -> 6`).
 
-### Messages to Land
-- *"With traditional cluster autoscalers, platform teams had to pre-define rigid node pools for every VM shape. With **AKS Automatic Node Auto-Provisioning (Karpenter)**, the cluster inspects actual `Pending` CPU, memory, and zone constraints and picks the right Azure VM SKU on the fly."*
-- *"Just as important for FinOps: when burst demand finishes, NAP automatically consolidates underutilized nodes back down according to your disruption policy — without manual node-pool babysitting."*
-
----
-
-## Step 5 — Closing Summary & Production Readiness Discussion (Minutes 18–20)
-
-### What to Do
-- Click **Export CSV** or **Export JSON** in the browser sampler (or show `docs/VALIDATION-RESULTS.md`) to highlight auditable, timestamped evidence.
-- Close on the **Responsibility & Production Adoption Checklist**.
-
-### Closing Messages to Land
-1. **What AKS Automatic Eliminates:** Manual node-pool sizing, OS image patching toil, baseline Pod Security wiring, CNI/overlay plumbing, and container/pod/node lifecycle glue.
-2. **What Application & Platform Architects Still Own Together:**
-   - **Vendor topology validation:** Before lifting a commercial enterprise application into multi-replica Kubernetes, validate with the software vendor whether active-active clustering, sticky sessions, distributed caches, and `ReadWriteMany` POSIX/NFS file locking are supported and certified.
-   - **Data-tier RPO/RTO:** Configure PostgreSQL Zone-Redundant HA, point-in-time restore retention, and geo-redundancy independently of compute self-healing.
-   - **Database engine parity:** When development/test and production target different database engines, include an explicit pre-production compatibility and performance validation stage.
+### Architectural Notes
+- Rather than scaling fixed-shape VM Scale Set node pools, **AKS NAP (Karpenter)** evaluates aggregate `Pending` pod CPU, memory, and topology constraints directly to select an eligible VM SKU, and reclaims underutilized nodes automatically when burst demand ends.
 
 ---
 
-## Quick Q&A Cheat-Sheet for Audience Questions
+## Production Adoption Checklist
 
-| Question | Crisp, Accurate Answer |
+When applying these patterns to real stateful or commercial off-the-shelf workloads:
+
+1. **Application clustering semantics:** Verify whether the target software supports active-active multi-replica concurrency, requires session affinity, or relies on distributed caches.
+2. **Shared filesystem locking:** Confirm POSIX/NFSv4.1 file-locking compatibility (`ReadWriteMany`) with the application vendor under concurrent pod access.
+3. **Data-tier RPO/RTO & DR:** Configure PostgreSQL Zone-Redundant HA, point-in-time restore retention, and cross-region disaster recovery independently of Kubernetes compute healing.
+4. **Database engine parity:** When lower environments and production use different relational database engines, include explicit SQL/driver compatibility and load validation prior to cutover.
+
+---
+
+## Architectural FAQ & Edge Cases
+
+| Question | Technical Explanation |
 |---|---|
-| *"Did we have zero downtime?"* | *"Our external 1-second HTTP probe recorded `0` failed checks across container kill, pod delete, and node drain because traffic shifted to the surviving replica. However, sampling every 1s doesn't prove zero sub-second resets for an in-flight request — always size probes, graceful shutdown (`terminationGracePeriodSeconds`), and client retries for real traffic."* |
-| *"What happens if an Azure availability zone goes down?"* | *"Our `topologySpreadConstraints` placed the two replicas on worker nodes in separate Sweden Central Availability Zones, so the surviving zone's replica continues serving — provided PostgreSQL HA and `Premium_ZRS` Azure Files are also configured for zone redundancy in production."* |
-| *"Why NFS v4.1 instead of SMB for Azure Files?"* | *"Enterprise security policy disables Storage Account shared keys (`allowSharedKeyAccess: false`). Azure Files NFS v4.1 with `encryptInTransit: true` over a Private Endpoint gives us `ReadWriteMany` POSIX shares with TLS in transit and zero shared keys anywhere in Kubernetes."* |
-| *"What happens if the database goes down briefly — will Kubernetes restart all our Java pods?"* | *"No — we deliberately separated **liveness** (`livenessState` only) from database health so a transient database blip never triggers a cascading pod-restart storm."* |
-| *"What are the `aks-hostedpool` and `system-surge` nodes in the SRE Cockpit?"* | *"`aks-hostedpool-*` are **Microsoft-hosted** managed system nodes (**$0 VM charge** and **0 vCPU quota** in your subscription) running CoreDNS, Konnectivity, KEDA, and VPA. `aks-aksmanagedap-system-surge-*` is a NAP-managed `system` pool in your subscription hosting **Azure Policy / Gatekeeper** (Deployment Safeguards) and system overflow (`CriticalAddonsOnly` taint). Only `aks-aksmanagedap-default-*` (`user`) nodes run application pods — and they consolidate to `0` VMs when idle."* |
-| *"Do we have to build our own monitoring cockpit in production?"* | *"No — `/cockpit/` is a demo lens so you can see 1-second HTTP failovers and database zone switches on one screen. Out of the box, **AKS Automatic** wires directly into **Azure Monitor Managed Prometheus** and **Azure Managed Grafana** (switch to your open Grafana tab showing `Kubernetes / Compute Resources / Namespace (Pods)` for `rail-demo`) with zero in-cluster Prometheus storage to manage."* |
+| **Does `0` failed probe checks mean mathematically zero downtime?** | No. Sampling every `1.0s`–`1.5s` demonstrates strong continuity across replicas, but an in-flight socket on a killed process can still reset sub-second. Production clients and ingress layers should configure graceful shutdown (`terminationGracePeriodSeconds`), connection draining, and idempotent retries. |
+| **What happens if an entire Availability Zone fails?** | `topologySpreadConstraints` distribute replicas across Sweden Central Availability Zones so surviving-zone pods continue serving — provided PostgreSQL (`ZoneRedundant` HA) and Azure Files (`Premium_ZRS` in production) are also zone-redundant. |
+| **Why Azure Files NFS v4.1 instead of SMB?** | Many Azure tenants enforce `allowSharedKeyAccess: false` via Azure Policy, which blocks NTLMv2 storage-key SMB mounts. Azure Files NFS v4.1 with `encryptInTransit: true` over a Private Endpoint provides `ReadWriteMany` POSIX storage with TLS in transit and zero shared keys. |
+| **Why don't Java pods restart when PostgreSQL fails over?** | `livenessProbe` is intentionally scoped to `/actuator/health/liveness` (JVM liveness only), decoupled from database health, avoiding cascading restarts during transient DB switchovers. |
+| **What are the `aks-hostedpool` and `system-surge` nodes?** | `aks-hostedpool-*` are Microsoft-hosted system nodes (**$0 VM cost** and **0 vCPU quota** in your subscription) running CoreDNS, Konnectivity, KEDA, and VPA. `aks-aksmanagedap-system-surge-*` is a NAP-managed `system` node (`CriticalAddonsOnly` taint) in your subscription hosting Azure Policy / Gatekeeper (Deployment Safeguards) and system overflow. `aks-aksmanagedap-default-*` (`user`) nodes run application pods and consolidate to `0` VMs when idle. |
+| **How do `/cockpit/` and Azure Managed Grafana differ?** | `/cockpit/` provides a high-frequency (`1.5s`) single-screen view of HTTP probe failover and PostgreSQL zone/IP transitions during live fault injection. **Azure Managed Grafana** + **Managed Prometheus** provide 18-month historical TSDB retention, PromQL recording/alerting rules, and prebuilt Kubernetes + PostgreSQL Flexible Server dashboards. |

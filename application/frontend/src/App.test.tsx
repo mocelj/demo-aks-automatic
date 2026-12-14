@@ -58,7 +58,7 @@ describe('Rail Requirements Manager UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders instance telemetry ribbon and seeded requirement without customer names', async () => {
+  it('renders instance telemetry ribbon and seeded requirement rows', async () => {
     render(<App />);
 
     expect(screen.getByText('Rail Requirements Manager')).toBeInTheDocument();

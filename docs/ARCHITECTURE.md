@@ -49,9 +49,9 @@ The **SRE (Site Reliability Engineering) Operator Cockpit** (`/cockpit/` hosted 
 
 | Node Name Pattern | Role | Provisioned & Billed Where | What Runs on It |
 |---|---|---|---|
-| **`aks-hostedpool-*-vms*`** *(3 nodes)* | `system` | **Microsoft-hosted backend subscription** (**$0 VM cost** to your subscription; consumes **0** customer vCPU quota) | Core AKS Automatic platform agents: `CoreDNS`, `konnectivity-agent`, `metrics-server`, `KEDA`, `VPA`, and `istiod` |
+| **`aks-hostedpool-*-vms*`** *(3 nodes)* | `system` | **Microsoft-hosted backend subscription** (**$0 VM cost** to your subscription; consumes **0** subscription vCPU quota) | Core AKS Automatic platform agents: `CoreDNS`, `konnectivity-agent`, `metrics-server`, `KEDA`, `VPA`, and `istiod` |
 | **`aks-aksmanagedap-system-surge-*`** *(1+ nodes)* | `system` | **Your subscription (`NodePool: system-surge`)**, auto-scaled by NAP; tainted `CriticalAddonsOnly` | Cluster security/governance add-ons outside `hostedpool` (such as **Azure Policy** and **Gatekeeper** enforcing Deployment Safeguards) plus overflow surge capacity for system pods |
-| **`aks-aksmanagedap-default-*`** *(0–N nodes)* | `user` | **Your subscription (`NodePool: default`)**, auto-provisioned & consolidated by NAP (Karpenter) | Exclusively customer application workloads (`rail-requirements`, `rail-frontend`, `rail-cockpit`, and burst `rail-batch-processor` pods); scales down to **0 VMs** when workloads scale to 0 |
+| **`aks-aksmanagedap-default-*`** *(0–N nodes)* | `user` | **Your subscription (`NodePool: default`)**, auto-provisioned & consolidated by NAP (Karpenter) | Exclusively application workloads (`rail-requirements`, `rail-frontend`, `rail-cockpit`, and burst `rail-batch-processor` pods); scales down to **0 VMs** when workloads scale to 0 |
 
 ## Observability: Managed Prometheus & Azure Managed Grafana (`monitoring.bicep`)
 

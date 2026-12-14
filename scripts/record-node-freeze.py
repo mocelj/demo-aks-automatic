@@ -4,7 +4,7 @@ Scenario E: Real Unplanned Worker-VM Freeze Recorder on AKS Automatic.
 Freezes kubelet on one non-system demo worker node (simulating a hung OS/VM),
 records live node status, pod placement, Kubernetes/aks-auto-repair events, and
 external HTTPS availability every 2 seconds until AKS/NAP restores full health,
-and exports sanitized customer-neutral telemetry to evidence/node-freeze-timeline.json.
+and exports sanitized telemetry to evidence/node-freeze-timeline.json.
 """
 import argparse
 import datetime as dt

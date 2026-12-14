@@ -1,6 +1,6 @@
 apiVersion: v2
 name: aks-demo
-description: Rail Requirements Manager Helm chart for AKS Automatic resilience and persistence demonstrations
+description: Rail Requirements Manager Helm chart for AKS Automatic resilience and persistence lab exercises
 type: application
 version: 1.0.0
 appVersion: "1.0.0"

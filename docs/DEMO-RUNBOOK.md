@@ -1,8 +1,8 @@
-# Operator Demo Runbook (15–20 Minutes)
+# Quick-Reference Lab Runbook (CLI Checklist)
 
-## Pre-Demo Verification Checklist (T-15 min)
+## Pre-Flight Check
 
-1. Verify Azure context and cluster health:
+1. Verify Azure context and cluster baseline:
    ```bash
    ./scripts/reset-demo.sh
    ./scripts/validate.sh
@@ -15,14 +15,14 @@
 
 ---
 
-## Live Demonstration Script
+## Scenario Sequence
 
 ### 0–3 min: Baseline Architecture & Live Telemetry
-- Explain that **Rail Requirements Manager** models a stateful enterprise engineering-requirements application tier on **AKS Automatic** (it is an architectural simulator, not third-party commercial software).
-- Point out the top **Instance Telemetry Ribbon**:
+- **Rail Requirements Manager** simulates a stateful engineering-requirements application tier on **AKS Automatic**.
+- Inspect the top **Instance Telemetry Ribbon**:
   - Active responding pod name, worker node name, JVM `instanceId`, process start time, PostgreSQL latency, and shared `RWX` volume status.
-  - Show the **Client HTTP Availability Sampler** cycling across the two active backend pods on separate worker nodes.
-- Click `RAIL-001` (`Emergency braking validation`) to show seeded rail safety requirements.
+  - Observe the **Client HTTP Availability Sampler** cycling across the two active backend pods on separate worker nodes.
+- Select `RAIL-001` (`Emergency braking validation`) to inspect seeded requirements.
 
 ### 3–6 min: Scenario A — Container Process Failure (P0)
 - **Run:**
@@ -34,7 +34,7 @@
   - In Terminal 1, the **Pod name stays identical** while `RESTARTS` increments (`0 -> 1`).
   - Traffic is served by the second ready replica while the restarted JVM warms up and passes its startup/readiness probes.
   - Once ready, the UI ribbon shows the **same pod name** with a **new `jvm-...` instance ID** and fresh uptime.
-- **Key message:** This is node-local `kubelet` container restart + readiness gating.
+- **Takeaway:** Node-local `kubelet` container restart + readiness gating.
 
 ### 6–9 min: Scenario B — Pod Deletion & ReplicaSet Reconciliation (P0) + Scenario F Persistence
 - **Run:**
@@ -43,11 +43,11 @@
   ```
   *(Or run `./scenarios/pod-failure.sh` followed by uploading/verifying an attachment in the UI.)*
 - **Observe:**
-  - Requirement `RAIL-005` and a text artifact are written to private PostgreSQL and the `10 GiB` Azure Files `ReadWriteMany` share, recording its `SHA-256` digest.
+  - Requirement `RAIL-005` and a text artifact are written to private PostgreSQL and the `100 GiB` Azure Files `ReadWriteMany` NFS v4.1 share, recording its `SHA-256` digest.
   - The pod that handled the upload is deleted (`kubectl delete pod`).
   - `ReplicaSet` immediately creates a new pod while the surviving pod serves requests.
-  - Click **Verify SHA-256 Now** in the UI (or inspect script output) to prove byte-identical `SHA-256` retrieval from the surviving/replacement pods.
-- **Key message:** Standard Kubernetes `ReplicaSet` reconciliation recovers stateless compute; data durability comes from externalized PostgreSQL and Azure Files.
+  - Click **Verify SHA-256 Now** in the UI (or inspect script output) to verify byte-identical `SHA-256` retrieval from the surviving/replacement pods.
+- **Takeaway:** Standard Kubernetes `ReplicaSet` reconciliation recovers stateless compute; data durability comes from externalized PostgreSQL and Azure Files.
 
 ### 9–14 min: Scenario C — Controlled Worker-Node Drain (P1)
 - **Run:**
@@ -58,7 +58,7 @@
   - Script verifies cross-node replica placement, `PodDisruptionBudget` (`minAvailable: 1`), and confirms the target node is a **user worker node** (never a managed system node).
   - `kubectl drain` cordons the node (`SchedulingDisabled`) and evicts pods while respecting `PDB`.
   - Evicted pod reschedules onto available worker capacity (or triggers NAP if cluster headroom is full).
-- **Key message:** Be explicit — **`kubectl drain` is a voluntary planned maintenance operation**, *not* an unplanned VM crash or an AKS Node Auto-Repair test.
+- **Takeaway:** **`kubectl drain` is a voluntary planned maintenance operation**, *not* an unplanned VM crash or an AKS Node Auto-Repair test.
 
 ### 14–17 min: Scenario D — Demand-Driven NAP Scale-Out (P1)
 - **Run:**
