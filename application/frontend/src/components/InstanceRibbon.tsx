@@ -44,6 +44,15 @@ export function InstanceRibbon({ health, lastError, samples }: Props) {
           <span className="badge badge-info">
             Observed Nodes: {recentNodes.length || (inst ? 1 : 0)}
           </span>
+          <a
+            href="/cockpit/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary"
+            style={{ textDecoration: 'none', padding: '3px 10px', fontSize: '0.76rem' }}
+          >
+            SRE Operator Cockpit &rarr;
+          </a>
         </div>
       </div>
 

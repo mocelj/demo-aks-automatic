@@ -1,0 +1,86 @@
+{{- if .Values.cockpit.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.cockpit.name }}
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    app.kubernetes.io/component: cockpit
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.cockpit.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.cockpit.name }}
+      app.kubernetes.io/component: cockpit
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.cockpit.name }}
+        app.kubernetes.io/name: {{ .Values.cockpit.name }}
+        app.kubernetes.io/component: cockpit
+        {{- include "aks-demo.commonLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.cockpit.name }}-sa
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .Values.cockpit.name }}
+      containers:
+        - name: cockpit
+          image: {{ include "aks-demo.cockpitImage" . | quote }}
+          imagePullPolicy: {{ .Values.cockpit.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: PORT
+              value: "8090"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: PROBE_TARGET_URL
+              value: {{ printf "http://%s:8080" .Values.backend.name | quote }}
+            - name: PG_RESOURCE_ID
+              value: {{ .Values.cockpit.pgResourceId | quote }}
+            - name: KUBELET_CLIENT_ID
+              value: {{ .Values.cockpit.kubeletClientId | quote }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            {{- toYaml .Values.cockpit.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

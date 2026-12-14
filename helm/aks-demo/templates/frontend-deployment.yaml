@@ -60,6 +60,8 @@ spec:
           env:
             - name: BACKEND_UPSTREAM
               value: {{ printf "http://%s:8080" .Values.backend.name | quote }}
+            - name: COCKPIT_UPSTREAM
+              value: {{ printf "http://%s:8090" .Values.cockpit.name | quote }}
           readinessProbe:
             httpGet:
               path: /healthz

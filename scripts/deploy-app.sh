@@ -9,7 +9,8 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 NAMESPACE="${K8S_NAMESPACE:-rail-demo}"
 BACKEND_VERSION="${BACKEND_VERSION:-${APP_VERSION:-1.0.1}}"
-FRONTEND_VERSION="${FRONTEND_VERSION:-1.0.2}"
+FRONTEND_VERSION="${FRONTEND_VERSION:-1.0.3}"
+COCKPIT_VERSION="${COCKPIT_VERSION:-1.0.0}"
 ACR_LOGIN_SERVER="${ACR_LOGIN_SERVER:-}"
 RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-rg-aks-auto-demo}"
 LOCATION="${AZURE_LOCATION:-swedencentral}"
@@ -56,6 +57,7 @@ HELM_ARGS=(
   --set "imageRegistry=${ACR_LOGIN_SERVER}"
   --set "backend.image.tag=${BACKEND_VERSION}"
   --set "frontend.image.tag=${FRONTEND_VERSION}"
+  --set "cockpit.image.tag=${COCKPIT_VERSION}"
 )
 
 UNIQUE_SUFFIX="${ACR_NAME#railaksdemoacr}"
@@ -98,6 +100,24 @@ if [[ "$USE_DATA" == "true" ]]; then
     --from-literal="DB_USERNAME=${DB_USER}" \
     --from-literal="DB_PASSWORD=${DB_PASS}" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+  PG_SERVER_NAME="${POSTGRES_FQDN%%.*}"
+  PG_RES_ID="$(az postgres flexible-server show -g "$RESOURCE_GROUP" -n "$PG_SERVER_NAME" --query id -o tsv 2>/dev/null || echo "")"
+  KUBELET_CLIENT_ID="$(az aks show -g "$RESOURCE_GROUP" -n "${AKS_CLUSTER_NAME:-railaksdemo-aks}" --query identityProfile.kubeletidentity.clientId -o tsv 2>/dev/null || echo "")"
+  KUBELET_OBJ_ID="$(az aks show -g "$RESOURCE_GROUP" -n "${AKS_CLUSTER_NAME:-railaksdemo-aks}" --query identityProfile.kubeletidentity.objectId -o tsv 2>/dev/null || echo "")"
+
+  if [[ -n "$PG_RES_ID" && -n "$KUBELET_OBJ_ID" ]]; then
+    az role assignment create \
+      --role "Reader" \
+      --scope "$PG_RES_ID" \
+      --assignee-object-id "$KUBELET_OBJ_ID" \
+      --assignee-principal-type ServicePrincipal \
+      --only-show-errors -o none 2>/dev/null || true
+    HELM_ARGS+=(
+      --set "cockpit.pgResourceId=${PG_RES_ID}"
+      --set "cockpit.kubeletClientId=${KUBELET_CLIENT_ID}"
+    )
+  fi
 
   HELM_ARGS+=(
     -f "${REPO_ROOT}/helm/aks-demo/values-demo.yaml"

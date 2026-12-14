@@ -1,0 +1,65 @@
+{{- if .Values.cockpit.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.cockpit.name }}-sa
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Values.cockpit.name }}-nodes-reader
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Values.cockpit.name }}-nodes-reader
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Namespace }}-{{ .Values.cockpit.name }}-nodes-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.cockpit.name }}-sa
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Values.cockpit.name }}-ns-reader
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Values.cockpit.name }}-ns-reader
+  labels:
+    app.kubernetes.io/name: {{ .Values.cockpit.name }}
+    {{- include "aks-demo.commonLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Values.cockpit.name }}-ns-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.cockpit.name }}-sa
+    namespace: {{ .Release.Namespace }}
+{{- end }}

@@ -9,8 +9,8 @@ This guide is designed for the presenter delivering the live **AKS Automatic Res
 Arrange your screen so the audience can see both **user-visible behavior** and **platform reconciliation** simultaneously:
 
 - **Left 60% of screen — Safari:** Open your HTTPS demo URL (`APP_BASE_URL` from `.env.local`) showing the **Rail Requirements Manager** with a valid TLS padlock.
-- **Right 40% of screen — Live Browser Operator Cockpit (recommended) or 3 Terminals:**
-  - **Browser Cockpit (single window, matches the recorded videos):** Run `./scripts/watch.sh --cockpit` and open `http://127.0.0.1:8090` to show the live Multi-Zone Pod -> Private DNS -> PostgreSQL connection map alongside `Nodes`, `Pods`, `External Probe`, and `Cluster Events`.
+- **Right 40% of screen — Hosted SRE Operator Cockpit (recommended) or 3 Terminals:**
+  - **Hosted Browser Cockpit (`/cockpit/` on Azure):** Click **`SRE Operator Cockpit ->`** in the top-right header of the main portal (opens `<APP_BASE_URL>/cockpit/`) to show the live Multi-Zone Pod -> Private DNS -> PostgreSQL connection map alongside `Nodes`, `Pods`, `Observer Probe`, and `Namespace Events`. *(You can also run `./scripts/watch.sh --cockpit` locally if you want a desktop-originated probe.)*
   - **Or classic 3 Terminal panes** (`./scripts/watch.sh --terminals`):
     1. **Pods watch:** `./scripts/watch.sh --pods`
     2. **Nodes & VM SKUs watch:** `./scripts/watch.sh --nodes`

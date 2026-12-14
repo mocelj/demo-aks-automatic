@@ -50,8 +50,18 @@ az acr build \
   "${REPO_ROOT}/application/frontend" \
   --only-show-errors
 
+echo "=== [build-push] Building linux/amd64 rail-cockpit:${APP_VERSION} in ACR ${ACR_NAME} ==="
+az acr build \
+  --registry "$ACR_NAME" \
+  --image "rail-cockpit:${APP_VERSION}" \
+  --platform linux/amd64 \
+  --file "${REPO_ROOT}/application/Dockerfile.cockpit" \
+  "${REPO_ROOT}/application/cockpit" \
+  --only-show-errors
+
 echo "=== [build-push] Verifying repository tags in ${ACR_NAME} ==="
 az acr repository show-tags --name "$ACR_NAME" --repository rail-backend -o table 2>/dev/null
 az acr repository show-tags --name "$ACR_NAME" --repository rail-frontend -o table 2>/dev/null
+az acr repository show-tags --name "$ACR_NAME" --repository rail-cockpit -o table 2>/dev/null
 echo "=== [build-push] COMPLETE ==="
 

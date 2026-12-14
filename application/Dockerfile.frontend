@@ -8,6 +8,7 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 ENV BACKEND_UPSTREAM=http://rail-requirements:8080
+ENV COCKPIT_UPSTREAM=http://rail-cockpit:8090
 COPY --chown=101:101 nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build --chown=101:101 /workspace/dist /usr/share/nginx/html
 

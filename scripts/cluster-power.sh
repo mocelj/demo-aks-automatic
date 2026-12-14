@@ -29,6 +29,7 @@ case "$ACTION" in
     echo "=== [cluster-power] Scaling ${NAMESPACE} workloads to 0 replicas so NAP deallocates all user worker VMs ==="
     kubectl delete deployment rail-batch-processor -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
     kubectl scale deployment rail-requirements rail-frontend -n "$NAMESPACE" --replicas=0
+    kubectl scale deployment rail-cockpit -n "$NAMESPACE" --replicas=0 2>/dev/null || true
     echo "  Workloads scaled to 0/0. Waiting up to 3m to observe NAP worker node consolidation..."
     for _ in $(seq 1 36); do
       USER_NODES="$(kubectl get nodes -o json | jq '[.items[] | select((.metadata.labels["kubernetes.azure.com/mode"] // "user") != "system")] | length')"

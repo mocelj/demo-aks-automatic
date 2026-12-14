@@ -23,8 +23,10 @@ A customer-neutral reference implementation and live demonstration of **Azure Ku
 application/
   backend/                 Java 21 + Spring Boot 3.4 + JPA + Flyway + Actuator + JUnit tests
   frontend/                React 18 + TypeScript + Vite + Vitest suite + Nginx reverse proxy
+  cockpit/                 Hosted read-only SRE Operator Cockpit (/cockpit/ via K8s RBAC + IMDS)
   Dockerfile.backend       Multi-stage non-root (UID 10001) container build
   Dockerfile.frontend      Multi-stage non-root (UID 101) container build
+  Dockerfile.cockpit       Non-root (UID 10001) read-only SRE Cockpit container build
   docker-compose.yml       Local full-stack environment (PostgreSQL 16 + backend + frontend)
 infrastructure/
   main.bicep               Orchestrates network, ACR, AKS Automatic, PostgreSQL, and Storage

@@ -20,3 +20,11 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{ printf "%s:%s" .Values.frontend.image.repository .Values.frontend.image.tag }}
 {{- end -}}
 {{- end -}}
+
+{{- define "aks-demo.cockpitImage" -}}
+{{- if .Values.imageRegistry -}}
+{{ printf "%s/%s:%s" .Values.imageRegistry .Values.cockpit.image.repository .Values.cockpit.image.tag }}
+{{- else -}}
+{{ printf "%s:%s" .Values.cockpit.image.repository .Values.cockpit.image.tag }}
+{{- end -}}
+{{- end -}}

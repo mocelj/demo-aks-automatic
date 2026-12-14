@@ -1,0 +1,11 @@
+FROM python:3.12-alpine
+RUN addgroup -g 10001 appgroup \
+    && adduser -D -u 10001 -G appgroup appuser
+
+WORKDIR /app
+COPY --chown=10001:10001 cockpit_server.py /app/cockpit_server.py
+
+USER 10001:10001
+EXPOSE 8090
+
+ENTRYPOINT ["python3", "/app/cockpit_server.py"]
