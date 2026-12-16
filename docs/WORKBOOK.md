@@ -103,8 +103,9 @@ Reset to a clean `2/2` baseline before starting:
 - **Control loop tested:** Voluntary eviction (`kubectl drain`) coordinated with **`PodDisruptionBudget`**, **`topologySpreadConstraints`**, and **AKS NAP**.
 - **Critical distinction:** **`kubectl drain` is a planned, voluntary maintenance operation** — it does **not** test unplanned VM failure or **AKS Node Auto-Repair**. Real AKS Node Auto-Repair (`reboot -> reimage -> redeploy` when a node stays `NotReady` >5 minutes) runs asynchronously over ~10–60 minutes.
 
-### Reference Recording — Scenario E: Unplanned Worker-Node Loss (`docs/assets/node-auto-repair-demo.mp4`)
-- Because full OS/host `NotReady` auto-repair takes 10+ minutes (and AKS Automatic's `nrg-lockdown` Deny Assignment blocks manual `az vm stop` on `MC_*` VMs even for Subscription Owners), `docs/assets/node-auto-repair-demo.mp4` (`37s`) captures an abrupt ungraceful `kubectl delete node` without prior drain: the surviving AZ replica serves `21/21` HTTPS checks while NAP provisions replacement `Standard_D4als_v6` capacity in `117.4s`.
+### Scenario E — Unplanned Worker-Node Loss (`./scenarios/node-loss.sh` or `docs/assets/node-auto-repair-demo.mp4`)
+- **Live (~2 min):** Run `./scenarios/node-loss.sh --yes` (or `--record-timeline` to also capture frame telemetry via `scripts/record-node-freeze.py`), **or** play **`docs/assets/node-auto-repair-demo.mp4`** (`37s`).
+- Because full OS/host `NotReady` auto-repair takes 10+ minutes (and AKS Automatic's `nrg-lockdown` Deny Assignment blocks manual `az vm stop` on `MC_*` VMs even for Subscription Owners), `./scenarios/node-loss.sh` executes an abrupt ungraceful `kubectl delete node` without prior drain: the surviving AZ replica serves `21/21` HTTPS checks while NAP provisions replacement `Standard_D4als_v6` capacity in `117.4s`.
 
 ---
 

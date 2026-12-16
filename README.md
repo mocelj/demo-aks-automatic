@@ -40,7 +40,7 @@ infrastructure/
   storage.bicep            Private Storage Account + 100 GiB Azure Files NFS v4.1 + Private Endpoint
   monitoring.bicep         Managed Prometheus, MSProm DCR/recording rules, Managed Grafana, Log Analytics
 helm/aks-demo/             AKS Automatic Safeguards-compliant Helm chart + Prometheus agent
-scenarios/                 Automated fault-injection & persistence scripts (Scenarios A–D, F, G)
+scenarios/                 Automated fault-injection & persistence scripts (Scenarios A–G)
 scripts/                   Prerequisites, deploy, build, watch, probe, validate, pause/resume, cleanup
 tests/                     Automated smoke, E2E, and repeatable resilience suites
 docs/                      Workbook guide, architecture, quick runbook, security, costs, measured results
@@ -87,6 +87,7 @@ docker compose -f application/docker-compose.yml down -v
 ./scenarios/persistence-check.sh   # Scenario F (P1): DB + Azure Files SHA-256 survival
 ./scenarios/node-drain.sh          # Scenario C (P1): Controlled worker-node drain (voluntary)
 ./scenarios/nap-scale-out.sh       # Scenario D (P1): Demand-driven NAP worker VM scale-out
+./scenarios/node-loss.sh           # Scenario E (P1): Abrupt worker-node loss (no drain) & NAP replacement
 ./scenarios/db-failover.sh         # Scenario G (P1): Zone-redundant PostgreSQL forced failover (RPO=0)
 ./scripts/reset-demo.sh            # Restore cluster to clean 2/2 baseline
 ```
