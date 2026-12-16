@@ -8,7 +8,7 @@ PASSES="${1:-1}"
 
 for run in $(seq 1 "$PASSES"); do
   echo "============================================================"
-  echo "=== [resilience] Starting P0 Resilience Suite Pass ${run}/${PASSES} ==="
+  echo "=== [resilience] Starting Core Compute Resilience Suite Pass ${run}/${PASSES} ==="
   echo "============================================================"
   "${REPO_ROOT}/scripts/reset-demo.sh"
   "${REPO_ROOT}/scenarios/container-failure.sh"
@@ -16,4 +16,4 @@ for run in $(seq 1 "$PASSES"); do
   "${REPO_ROOT}/scripts/reset-demo.sh"
 done
 
-echo "=== [resilience] PASS: Completed ${PASSES}/${PASSES} P0 resilience pass(es) ==="
+echo "=== [resilience] PASS: Completed ${PASSES}/${PASSES} resilience pass(es) ==="

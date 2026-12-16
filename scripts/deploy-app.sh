@@ -26,7 +26,7 @@ while [[ $# -gt 0 ]]; do
     --backend-version) BACKEND_VERSION="$2"; shift 2 ;;
     --frontend-version) FRONTEND_VERSION="$2"; shift 2 ;;
     --registry) ACR_LOGIN_SERVER="$2"; shift 2 ;;
-    --mode) MODE="$2"; shift 2 ;; # p0 | full | auto
+    --mode) MODE="$2"; shift 2 ;; # minimal | full | auto (legacy alias: p0)
     --expose) EXPOSE_MODE="$2"; shift 2 ;; # loadbalancer | clusterip
     --no-tls) ENABLE_TLS="false"; shift ;;
     --subscription) SUBSCRIPTION="$2"; shift 2 ;;
@@ -173,7 +173,7 @@ if [[ "$USE_DATA" == "true" ]]; then
     HELM_ARGS+=(--set "frontend.service.loadBalancerSourceRanges[0]=${CLIENT_IP}/32")
   fi
 else
-  echo "=== [deploy-app] Deploying P0 minimal mode (in-memory H2 + ephemeral volume, 2 replicas) ==="
+  echo "=== [deploy-app] Deploying stateless minimal mode (in-memory H2 + ephemeral volume, 2 replicas) ==="
   HELM_ARGS+=(
     --set "database.enabled=false"
     --set "persistence.enabled=false"

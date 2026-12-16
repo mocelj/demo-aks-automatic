@@ -24,7 +24,7 @@
   - Observe the **Client HTTP Availability Sampler** cycling across the two active backend pods on separate worker nodes.
 - Select `RAIL-001` (`Emergency braking validation`) to inspect seeded requirements.
 
-### 3–6 min: Scenario A — Container Process Failure (P0)
+### 3–6 min: Scenario A — Container Process Failure
 - **Run:**
   ```bash
   ./scenarios/container-failure.sh
@@ -36,7 +36,7 @@
   - Once ready, the UI ribbon shows the **same pod name** with a **new `jvm-...` instance ID** and fresh uptime.
 - **Takeaway:** Node-local `kubelet` container restart + readiness gating.
 
-### 6–9 min: Scenario B — Pod Deletion & ReplicaSet Reconciliation (P0) + Scenario F Persistence
+### 6–9 min: Scenario B — Pod Deletion & ReplicaSet Reconciliation + Scenario F Persistence
 - **Run:**
   ```bash
   ./scenarios/persistence-check.sh
@@ -49,7 +49,7 @@
   - Click **Verify SHA-256 Now** in the UI (or inspect script output) to verify byte-identical `SHA-256` retrieval from the surviving/replacement pods.
 - **Takeaway:** Standard Kubernetes `ReplicaSet` reconciliation recovers stateless compute; data durability comes from externalized PostgreSQL and Azure Files.
 
-### 9–14 min: Scenario C — Controlled Worker-Node Drain (P1)
+### 9–14 min: Scenario C — Controlled Worker-Node Drain
 - **Run:**
   ```bash
   ./scenarios/node-drain.sh --yes
@@ -60,7 +60,7 @@
   - Evicted pod reschedules onto available worker capacity (or triggers NAP if cluster headroom is full).
 - **Takeaway:** **`kubectl drain` is a voluntary planned maintenance operation**, *not* an unplanned VM crash or an AKS Node Auto-Repair test.
 
-### 14–17 min: Scenario D — Demand-Driven NAP Scale-Out (P1)
+### 14–17 min: Scenario D — Demand-Driven NAP Scale-Out
 - **Run:**
   ```bash
   ./scenarios/nap-scale-out.sh
@@ -81,6 +81,6 @@
 
 ## Fallback Playbook
 - If public LoadBalancer ingress is restricted on a corporate network, start `kubectl port-forward -n rail-demo svc/rail-frontend 8080:80` and run the exact same UI and scenarios against `http://127.0.0.1:8080`.
-- If Azure PostgreSQL maintenance occurs before a session, `./scripts/deploy-app.sh --mode p0` switches cleanly to P0 in-memory mode so Scenarios A, B, C, and D still run live.
+- If Azure PostgreSQL maintenance occurs before a session, `./scripts/deploy-app.sh --mode minimal` switches cleanly to stateless in-memory H2 mode so Scenarios A, B, C, D, and E still run live.
 - Do not live-debug cloud capacity delays past the timebox; show pre-captured `evidence/*.json` and `docs/VALIDATION-RESULTS.md`.
 

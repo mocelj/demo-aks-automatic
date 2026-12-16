@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario C (P1): Controlled Worker-Node Drain
+# Scenario C: Controlled Worker-Node Drain
 # IMPORTANT: Voluntary planned disruption governed by PodDisruptionBudget — NOT an unplanned
 # node failure or AKS node auto-repair test.
 
@@ -45,7 +45,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [Scenario C: Controlled Worker-Node Drain (P1)] ==="
+echo "=== [Scenario C: Controlled Worker-Node Drain] ==="
 echo "NOTE: Planned voluntary disruption (kubectl drain) — NOT an unplanned AKS node auto-repair test."
 
 PDB_MIN="$(kubectl get pdb rail-requirements-pdb -n "$NAMESPACE" -o jsonpath='{.spec.minAvailable}' 2>/dev/null || echo "0")"

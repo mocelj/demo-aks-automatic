@@ -45,7 +45,7 @@ done
 
 echo "[smoke] 5/6 Verifying create + patch + attachment SHA-256 round-trip..."
 if [[ "$DB_MODE" == "inmemory" ]]; then
-  echo "[smoke]   Skipping multi-request stateful mutation check in P0 'inmemory' fallback mode (per-pod H2 is isolated across replicas)."
+  echo "[smoke]   Skipping multi-request stateful mutation check in 'inmemory' fallback mode (per-pod H2 is isolated across replicas)."
 else
   TMP_DIR="$(mktemp -d)"
   trap 'rm -rf "$TMP_DIR"' EXIT

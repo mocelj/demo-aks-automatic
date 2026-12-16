@@ -62,14 +62,14 @@ docker compose -f application/docker-compose.yml down -v
 # 1. Check CLI tools, Azure auth, providers, and regional vCPU quotas
 ./scripts/prerequisites.sh --location swedencentral --resource-group rg-aks-auto-demo
 
-# 2. Deploy Phase 2 core infrastructure (Custom VNet + ACR + AKS Automatic)
-./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --phase 2
+# 2. Deploy core compute infrastructure (Custom VNet + ACR + AKS Automatic)
+./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --tier core
 
 # 3. Build and push versioned linux/amd64 images to ACR
 ./scripts/build-push.sh --version 1.0.0
 
-# 4. Provision Phase 3 private data tier (+ optional Managed Prometheus & Managed Grafana)
-./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --phase 3 --enable-monitoring
+# 4. Provision private data & observability tier (PostgreSQL HA + Azure Files NFS + Managed Grafana)
+./scripts/deploy-infra.sh --location swedencentral --resource-group rg-aks-auto-demo --tier full --enable-monitoring
 
 # 5. Deploy Helm release with secrets, probes, PDB, and desktop IP restriction
 ./scripts/deploy-app.sh --mode full
@@ -82,13 +82,13 @@ docker compose -f application/docker-compose.yml down -v
 
 ```bash
 ./scripts/watch.sh --cockpit       # Launch live browser Operator Cockpit at http://127.0.0.1:8090
-./scenarios/container-failure.sh   # Scenario A (P0): JVM PID 1 termination & in-pod restart
-./scenarios/pod-failure.sh         # Scenario B (P0): Pod deletion & ReplicaSet replacement
-./scenarios/persistence-check.sh   # Scenario F (P1): DB + Azure Files SHA-256 survival
-./scenarios/node-drain.sh          # Scenario C (P1): Controlled worker-node drain (voluntary)
-./scenarios/nap-scale-out.sh       # Scenario D (P1): Demand-driven NAP worker VM scale-out
-./scenarios/node-loss.sh           # Scenario E (P1): Abrupt worker-node loss (no drain) & NAP replacement
-./scenarios/db-failover.sh         # Scenario G (P1): Zone-redundant PostgreSQL forced failover (RPO=0)
+./scenarios/container-failure.sh   # Scenario A: JVM PID 1 termination & in-pod restart
+./scenarios/pod-failure.sh         # Scenario B: Pod deletion & ReplicaSet replacement
+./scenarios/persistence-check.sh   # Scenario F: DB + Azure Files SHA-256 survival
+./scenarios/node-drain.sh          # Scenario C: Controlled worker-node drain (voluntary)
+./scenarios/nap-scale-out.sh       # Scenario D: Demand-driven NAP worker VM scale-out
+./scenarios/node-loss.sh           # Scenario E: Abrupt worker-node loss (no drain) & NAP replacement
+./scenarios/db-failover.sh         # Scenario G: Zone-redundant PostgreSQL forced failover (RPO=0)
 ./scripts/reset-demo.sh            # Restore cluster to clean 2/2 baseline
 ```
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario F (P1): Application-Tier Persistence Across Pod Replacement
+# Scenario F: Application-Tier Persistence Across Pod Replacement
 # Creates/verifies RAIL-005 + uploads attachment to Azure Files RWX share + PostgreSQL,
 # deletes the handling pod, and verifies exact SHA-256 byte integrity after recovery.
 
@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [Scenario F: PostgreSQL & Azure Files RWX Persistence Check (P1)] ==="
+echo "=== [Scenario F: PostgreSQL & Azure Files RWX Persistence Check] ==="
 echo "Scope note: Validates stateless compute replacement backed by PostgreSQL + Azure Files RWX (not DB DR)."
 
 if [[ -z "$APP_URL" ]]; then

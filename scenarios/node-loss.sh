@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario E (P1): Unplanned / Abrupt Worker-Node Loss (No Drain)
+# Scenario E: Unplanned / Abrupt Worker-Node Loss (No Drain)
 # Simulates sudden loss of a non-system worker node without a voluntary kubectl drain,
 # verifying surviving multi-AZ replica continuity and automatic AKS NAP worker replacement.
 # (Note: AKS Automatic's nrg-lockdown Deny Assignment blocks manual az vm stop on MC_* VMs;
@@ -41,7 +41,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [Scenario E: Unplanned Worker-Node Loss — No Drain (P1)] ==="
+echo "=== [Scenario E: Unplanned Worker-Node Loss — No Drain] ==="
 
 POD_NODES="$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/name=rail-requirements -o json | jq -r '.items[] | select(any(.status.conditions[]?; .type=="Ready" and .status=="True")) | "\(.metadata.name) \(.spec.nodeName)"')"
 DISTINCT_NODE_COUNT="$(echo "$POD_NODES" | awk '{print $2}' | sort -u | sed '/^$/d' | wc -l | tr -d ' ')"

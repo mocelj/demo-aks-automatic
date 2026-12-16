@@ -1,4 +1,4 @@
-# Demo profile for full Phase 3+ AKS Automatic deployment (PostgreSQL + Azure Files RWX + cross-node spread)
+# Helm values profile for full stateful AKS Automatic deployment (PostgreSQL + Azure Files RWX + cross-node spread)
 backend:
   replicaCount: 2
   topologySpread:

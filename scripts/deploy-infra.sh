@@ -13,7 +13,7 @@ SUBSCRIPTION="${AZURE_SUBSCRIPTION:-}"
 RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-rg-aks-auto-demo}"
 LOCATION="${AZURE_LOCATION:-swedencentral}"
 NAME_PREFIX="${NAME_PREFIX:-railaksdemo}"
-PHASE="2"
+PHASE="core"
 ENABLE_MONITORING="false"
 AUTO_APPROVE="false"
 
@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
     --resource-group) RESOURCE_GROUP="$2"; shift 2 ;;
     --location) LOCATION="$2"; shift 2 ;;
     --name-prefix) NAME_PREFIX="$2"; shift 2 ;;
-    --phase) PHASE="$2"; shift 2 ;;
+    --tier|--phase) PHASE="$2"; shift 2 ;;
     --enable-monitoring) ENABLE_MONITORING="true"; shift ;;
     --yes|-y) AUTO_APPROVE="true"; shift ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
@@ -45,7 +45,7 @@ echo "  Subscription        : ${ACTIVE_SUB_NAME}"
 echo "  Resource Group      : ${RESOURCE_GROUP}"
 echo "  Location            : ${LOCATION}"
 echo "  Name Prefix         : ${NAME_PREFIX}"
-echo "  Phase / Data Tier   : Phase ${PHASE} (enableDataServices=${ENABLE_DATA})"
+echo "  Deployment Tier     : ${PHASE} (enableDataServices=${ENABLE_DATA})"
 echo "  Monitoring Add-on   : ${ENABLE_MONITORING}"
 
 if [[ "$AUTO_APPROVE" != "true" ]]; then
@@ -84,7 +84,7 @@ if [[ "$ENABLE_DATA" == "true" ]]; then
   fi
 fi
 
-DEPLOY_NAME="rail-aks-auto-phase-${PHASE}-$(date -u +%Y%m%d%H%M%S)"
+DEPLOY_NAME="rail-aks-auto-${PHASE}-$(date -u +%Y%m%d%H%M%S)"
 echo "=== [deploy-infra] Running Bicep deployment (${DEPLOY_NAME}) ==="
 
 az deployment group create \

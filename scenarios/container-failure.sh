@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario A (P0): JVM Process Termination Inside Container
+# Scenario A: JVM Process Termination Inside Container
 # Demonstrates kubelet container restart within the SAME pod while surviving replica serves traffic.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [Scenario A: Container Process Failure (P0)] ==="
+echo "=== [Scenario A: Container Process Failure] ==="
 echo "Mechanism under test: Kubernetes kubelet container restart policy (same Pod object)."
 
 READY="$(kubectl get deploy rail-requirements -n "$NAMESPACE" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo "0")"

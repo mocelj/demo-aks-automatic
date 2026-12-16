@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario B (P0): Pod Deletion & ReplicaSet Reconciliation
+# Scenario B: Pod Deletion & ReplicaSet Reconciliation
 # Demonstrates standard Kubernetes Deployment/ReplicaSet replacement of a deleted Pod.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "=== [Scenario B: Pod Deletion & ReplicaSet Recovery (P0)] ==="
+echo "=== [Scenario B: Pod Deletion & ReplicaSet Recovery] ==="
 echo "Mechanism under test: Standard Kubernetes ReplicaSet control-loop reconciliation."
 
 READY="$(kubectl get deploy rail-requirements -n "$NAMESPACE" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo "0")"

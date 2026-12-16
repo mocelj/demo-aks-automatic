@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario D (P1): Node Auto-Provisioning (NAP / Karpenter) Scale-Out on Pending Pod Demand
+# Scenario D: Node Auto-Provisioning (NAP / Karpenter) Scale-Out on Pending Pod Demand
 # Deploys rail-batch-processor requesting resource capacity beyond existing worker headroom,
 # observes NodeClaim + Azure VM provisioning + VM SKU selection, and cleans up batch pods.
 
@@ -17,7 +17,7 @@ APP_VERSION="${APP_VERSION:-1.0.0}"
 EVIDENCE_DIR="${REPO_ROOT}/evidence"
 mkdir -p "$EVIDENCE_DIR"
 
-echo "=== [Scenario D: NAP Demand-Driven Node Provisioning (P1)] ==="
+echo "=== [Scenario D: NAP Demand-Driven Node Provisioning] ==="
 echo "Mechanism under test: AKS Node Auto-Provisioning (Karpenter) reacting to Pending pod requests."
 
 echo "=== Pre-test cluster nodes & VM SKUs ==="

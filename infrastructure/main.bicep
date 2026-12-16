@@ -17,7 +17,7 @@ param adminPrincipalId string = ''
 ])
 param adminPrincipalType string = 'User'
 
-@description('Deploy Phase 3 persistence services (private PostgreSQL + Azure Files).')
+@description('Deploy stateful data services (private PostgreSQL + Azure Files).')
 param enableDataServices bool = false
 
 @description('Database administrator username when enableDataServices is true.')

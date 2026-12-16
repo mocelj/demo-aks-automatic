@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Scenario G (P1): Database Self-Healing — Zone-Redundant Forced Failover
+# Scenario G: Database Self-Healing — Zone-Redundant Forced Failover
 # Simulates an unplanned crash of the primary Azure Database for PostgreSQL Flexible Server
 # instance (`--failover Forced`) and verifies:
 #   1) Automatic promotion of the synchronous hot-standby in another Availability Zone (RPO = 0)
