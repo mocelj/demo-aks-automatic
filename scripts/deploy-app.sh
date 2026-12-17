@@ -225,6 +225,24 @@ if [[ -n "$LB_IP" ]]; then
   else
     EFFECTIVE_URL="http://${LB_IP}"
   fi
+
+  # Handle split-tunnel VPNs where Azure traffic exits via a different /32 IP than api.ipify.org
+  if [[ -n "${CLIENT_IP:-}" ]] && ! curl -fsS --max-time 6 "${EFFECTIVE_URL}/api/health" >/dev/null 2>&1; then
+    echo "  Detecting split-tunnel VPN egress IP for Azure LoadBalancer..."
+    kubectl patch svc rail-frontend -n "$NAMESPACE" --type=json -p='[{"op":"remove","path":"/spec/loadBalancerSourceRanges"}]' >/dev/null 2>&1 || true
+    for _ in $(seq 1 12); do
+      curl -fsS --max-time 3 "${EFFECTIVE_URL}/api/health" >/dev/null 2>&1 && break
+      sleep 2
+    done
+    TUNNEL_IP="$(kubectl logs -n "$NAMESPACE" -l app.kubernetes.io/name=rail-frontend --tail=25 2>/dev/null | awk '/\/api\/health/ {print $1}' | grep -vE '^(10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|192\.168\.|127\.)' | tail -n 1 || true)"
+    if [[ -n "$TUNNEL_IP" && "$TUNNEL_IP" != "$CLIENT_IP" ]]; then
+      echo "  Allowlisting both direct (${CLIENT_IP}/32) and split-tunnel (${TUNNEL_IP}/32) egress IPs..."
+      kubectl patch svc rail-frontend -n "$NAMESPACE" --type=merge -p "{\"spec\":{\"loadBalancerSourceRanges\":[\"${CLIENT_IP}/32\",\"${TUNNEL_IP}/32\"]}}" >/dev/null
+    else
+      kubectl patch svc rail-frontend -n "$NAMESPACE" --type=merge -p "{\"spec\":{\"loadBalancerSourceRanges\":[\"${CLIENT_IP}/32\"]}}" >/dev/null
+    fi
+  fi
+
   echo "  Desktop URL (IP-restricted LoadBalancer): ${EFFECTIVE_URL}"
   python3 -c "
 p = '${REPO_ROOT}/.env.local'
