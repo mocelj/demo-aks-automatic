@@ -27,8 +27,54 @@ kubectl delete deployment rail-batch-processor -n "$NAMESPACE" --ignore-not-foun
 echo "=== [reset-demo] Ensuring 2/2 replicas Ready for rail-requirements & rail-frontend ==="
 kubectl scale deployment rail-requirements -n "$NAMESPACE" --replicas=2
 kubectl scale deployment rail-frontend -n "$NAMESPACE" --replicas=2
+kubectl scale deployment rail-cockpit -n "$NAMESPACE" --replicas=1 2>/dev/null || true
 kubectl rollout status deployment/rail-requirements -n "$NAMESPACE" --timeout=5m
 kubectl rollout status deployment/rail-frontend -n "$NAMESPACE" --timeout=5m
+
+# Roll any backend pod that has accumulated container restarts > 0 back to a clean 0-restart baseline
+NONZERO_RESTARTS="$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/name=rail-requirements -o json | jq '[.items[].status.containerStatuses[]?.restartCount // 0 | select(. > 0)] | length')"
+if [[ "$NONZERO_RESTARTS" != "0" ]]; then
+  echo "=== [reset-demo] Rolling rail-requirements to reset container restart counters to 0 ==="
+  kubectl rollout restart deployment/rail-requirements -n "$NAMESPACE"
+  kubectl rollout status deployment/rail-requirements -n "$NAMESPACE" --timeout=5m
+fi
+
+echo "=== [reset-demo] Resetting database & shared attachments to clean RAIL-001..RAIL-004 baseline ==="
+kubectl exec -i -n "$NAMESPACE" deployment/rail-requirements -- sh -e <<'EOSQL'
+rm -rf /app/attachments/* 2>/dev/null || true
+if [ -n "${DB_URL:-}" ]; then
+  mkdir -p /tmp/resetdb && cd /tmp/resetdb
+  unzip -q /app/app.jar 'BOOT-INF/lib/postgresql-*.jar'
+  cat > ResetDb.java <<'EOF'
+import java.sql.*;
+public class ResetDb {
+  public static void main(String[] args) throws Exception {
+    try (Connection c = DriverManager.getConnection(
+        System.getenv("DB_URL"),
+        System.getenv("DB_USERNAME"),
+        System.getenv("DB_PASSWORD"));
+         Statement s = c.createStatement()) {
+      s.executeUpdate("DELETE FROM requirements WHERE id NOT IN ('RAIL-001','RAIL-002','RAIL-003','RAIL-004')");
+      s.executeUpdate("DELETE FROM attachments");
+      s.executeUpdate("UPDATE requirements SET status='Approved', priority='Critical' WHERE id='RAIL-001'");
+      s.executeUpdate("UPDATE requirements SET status='In Review', priority='High' WHERE id='RAIL-002'");
+      s.executeUpdate("UPDATE requirements SET status='Open', priority='Critical' WHERE id='RAIL-003'");
+      s.executeUpdate("UPDATE requirements SET status='Approved', priority='Medium' WHERE id='RAIL-004'");
+      s.executeUpdate("DELETE FROM demo_events");
+    }
+  }
+}
+EOF
+  java -cp "/tmp/resetdb/BOOT-INF/lib/*" /tmp/resetdb/ResetDb.java
+  rm -rf /tmp/resetdb
+fi
+EOSQL
+
+if kubectl get deployment rail-cockpit -n "$NAMESPACE" >/dev/null 2>&1; then
+  echo "=== [reset-demo] Refreshing SRE Operator Cockpit probe history ==="
+  kubectl rollout restart deployment/rail-cockpit -n "$NAMESPACE"
+  kubectl rollout status deployment/rail-cockpit -n "$NAMESPACE" --timeout=3m
+fi
 
 kubectl get pods -n "$NAMESPACE" -o wide
 echo "=== [reset-demo] Demo environment restored to steady state ==="
