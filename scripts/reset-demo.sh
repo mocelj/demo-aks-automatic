@@ -40,11 +40,11 @@ if [[ "$NONZERO_RESTARTS" != "0" ]]; then
 fi
 
 echo "=== [reset-demo] Resetting database & shared attachments to clean RAIL-001..RAIL-004 baseline ==="
-kubectl exec -i -n "$NAMESPACE" deployment/rail-requirements -- sh -e <<'EOSQL'
-rm -rf /app/attachments/* 2>/dev/null || true
-if [ -n "${DB_URL:-}" ]; then
-  mkdir -p /tmp/resetdb && cd /tmp/resetdb
-  cat > ResetDb.java <<'EOF'
+[[ -d "/opt/homebrew/opt/openjdk@21/bin" ]] && export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
+kubectl exec -n "$NAMESPACE" deployment/rail-requirements -- sh -c 'rm -rf /app/attachments/* 2>/dev/null || true'
+if command -v javac >/dev/null 2>&1; then
+  TMP_JAVA="$(mktemp -d)"
+  cat > "${TMP_JAVA}/ResetDb.java" <<'EOF'
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -54,6 +54,8 @@ import java.util.zip.*;
 
 public class ResetDb {
   public static void main(String[] args) throws Exception {
+    String url = System.getenv("DB_URL");
+    if (url == null || url.isBlank()) return;
     Path pgJar = Path.of("/tmp/resetdb/pg.jar");
     try (ZipFile zf = new ZipFile("/app/app.jar")) {
       var entry = zf.stream()
@@ -68,7 +70,7 @@ public class ResetDb {
       Properties props = new Properties();
       props.setProperty("user", System.getenv("DB_USERNAME"));
       props.setProperty("password", System.getenv("DB_PASSWORD"));
-      try (Connection c = d.connect(System.getenv("DB_URL"), props);
+      try (Connection c = d.connect(url, props);
            Statement s = c.createStatement()) {
         s.executeUpdate("DELETE FROM requirements WHERE id NOT IN ('RAIL-001','RAIL-002','RAIL-003','RAIL-004')");
         s.executeUpdate("DELETE FROM attachments");
@@ -82,10 +84,16 @@ public class ResetDb {
   }
 }
 EOF
-  java /tmp/resetdb/ResetDb.java
-  rm -rf /tmp/resetdb
+  javac --release 21 "${TMP_JAVA}/ResetDb.java"
+  CLASS_B64="$(base64 < "${TMP_JAVA}/ResetDb.class" | tr -d '\n')"
+  rm -rf "$TMP_JAVA"
+  kubectl exec -n "$NAMESPACE" deployment/rail-requirements -- sh -e -c "
+    mkdir -p /tmp/resetdb
+    printf '%s' '${CLASS_B64}' | base64 -d > /tmp/resetdb/ResetDb.class
+    java -cp /tmp/resetdb ResetDb
+    rm -rf /tmp/resetdb
+  "
 fi
-EOSQL
 
 if kubectl get deployment rail-cockpit -n "$NAMESPACE" >/dev/null 2>&1; then
   echo "=== [reset-demo] Refreshing SRE Operator Cockpit probe history ==="
