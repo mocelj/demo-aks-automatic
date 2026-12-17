@@ -44,28 +44,45 @@ kubectl exec -i -n "$NAMESPACE" deployment/rail-requirements -- sh -e <<'EOSQL'
 rm -rf /app/attachments/* 2>/dev/null || true
 if [ -n "${DB_URL:-}" ]; then
   mkdir -p /tmp/resetdb && cd /tmp/resetdb
-  unzip -q /app/app.jar 'BOOT-INF/lib/postgresql-*.jar'
   cat > ResetDb.java <<'EOF'
+import java.io.*;
+import java.net.*;
+import java.nio.file.*;
 import java.sql.*;
+import java.util.*;
+import java.util.zip.*;
+
 public class ResetDb {
   public static void main(String[] args) throws Exception {
-    try (Connection c = DriverManager.getConnection(
-        System.getenv("DB_URL"),
-        System.getenv("DB_USERNAME"),
-        System.getenv("DB_PASSWORD"));
-         Statement s = c.createStatement()) {
-      s.executeUpdate("DELETE FROM requirements WHERE id NOT IN ('RAIL-001','RAIL-002','RAIL-003','RAIL-004')");
-      s.executeUpdate("DELETE FROM attachments");
-      s.executeUpdate("UPDATE requirements SET status='Approved', priority='Critical' WHERE id='RAIL-001'");
-      s.executeUpdate("UPDATE requirements SET status='In Review', priority='High' WHERE id='RAIL-002'");
-      s.executeUpdate("UPDATE requirements SET status='Open', priority='Critical' WHERE id='RAIL-003'");
-      s.executeUpdate("UPDATE requirements SET status='Approved', priority='Medium' WHERE id='RAIL-004'");
-      s.executeUpdate("DELETE FROM demo_events");
+    Path pgJar = Path.of("/tmp/resetdb/pg.jar");
+    try (ZipFile zf = new ZipFile("/app/app.jar")) {
+      var entry = zf.stream()
+          .filter(e -> e.getName().startsWith("BOOT-INF/lib/postgresql-") && e.getName().endsWith(".jar"))
+          .findFirst().orElseThrow();
+      try (InputStream in = zf.getInputStream(entry)) {
+        Files.copy(in, pgJar, StandardCopyOption.REPLACE_EXISTING);
+      }
+    }
+    try (URLClassLoader cl = new URLClassLoader(new URL[]{pgJar.toUri().toURL()})) {
+      Driver d = (Driver) Class.forName("org.postgresql.Driver", true, cl).getDeclaredConstructor().newInstance();
+      Properties props = new Properties();
+      props.setProperty("user", System.getenv("DB_USERNAME"));
+      props.setProperty("password", System.getenv("DB_PASSWORD"));
+      try (Connection c = d.connect(System.getenv("DB_URL"), props);
+           Statement s = c.createStatement()) {
+        s.executeUpdate("DELETE FROM requirements WHERE id NOT IN ('RAIL-001','RAIL-002','RAIL-003','RAIL-004')");
+        s.executeUpdate("DELETE FROM attachments");
+        s.executeUpdate("UPDATE requirements SET status='Approved', priority='Critical' WHERE id='RAIL-001'");
+        s.executeUpdate("UPDATE requirements SET status='In Review', priority='High' WHERE id='RAIL-002'");
+        s.executeUpdate("UPDATE requirements SET status='Open', priority='Critical' WHERE id='RAIL-003'");
+        s.executeUpdate("UPDATE requirements SET status='Approved', priority='Medium' WHERE id='RAIL-004'");
+        s.executeUpdate("DELETE FROM demo_events");
+      }
     }
   }
 }
 EOF
-  java -cp "/tmp/resetdb/BOOT-INF/lib/*" /tmp/resetdb/ResetDb.java
+  java /tmp/resetdb/ResetDb.java
   rm -rf /tmp/resetdb
 fi
 EOSQL
